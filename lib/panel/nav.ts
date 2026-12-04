@@ -1,0 +1,17 @@
+export type PanelNavItem = {
+  href: string;
+  label: string;
+  moduleKey: string;
+};
+
+export const PANEL_NAV: PanelNavItem[] = [
+  { href: "/panel", label: "داشبورد", moduleKey: "auth_temp" },
+  { href: "/panel/cms/pages", label: "صفحات CMS", moduleKey: "cms_pages" },
+  { href: "/panel/articles", label: "مقالات", moduleKey: "cms_articles" },
+  { href: "/panel/seo/redirects", label: "ریدایرکت‌ها", moduleKey: "seo_cms" },
+  { href: "/panel/ai", label: "AI", moduleKey: "ai_settings" },
+  { href: "/panel/users", label: "کاربران", moduleKey: "customers_staff" },
+  { href: "/panel/reports", label: "گزارش و بار", moduleKey: "reports" },
+  { href: "/panel/queue", label: "صف و اعلان", moduleKey: "queue_cron" },
+  { href: "/panel/modules", label: "ماژول‌ها", moduleKey: "auth_temp" },
+];
