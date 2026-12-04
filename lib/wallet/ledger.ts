@@ -3,6 +3,7 @@ import { getDb } from "../../db/client";
 import { shopWalletLedger, shopWallets } from "../../db/schema";
 import { isModuleEnabled } from "../modules/registry";
 import { OrderEngineError } from "../store/order-errors";
+import { isPgUniqueViolation } from "../db/pg-errors";
 
 export async function ensureWalletRow(userId: string) {
   const db = getDb();
@@ -64,19 +65,38 @@ export async function applyWalletDelta(input: {
       throw new OrderEngineError("insufficient_wallet", "موجودی کیف پول کافی نیست", 402);
     }
     const balanceAfter = BigInt(row.balance_rial);
-    const [ledger] = await tx
-      .insert(shopWalletLedger)
-      .values({
-        userId: input.userId,
-        amountRial: input.amountRial,
-        balanceAfter,
-        kind: input.kind,
-        referenceId: input.referenceId,
-        note: input.note,
-        createdBy: input.createdBy,
-      })
-      .returning();
-    return ledger;
+    try {
+      const [ledger] = await tx
+        .insert(shopWalletLedger)
+        .values({
+          userId: input.userId,
+          amountRial: input.amountRial,
+          balanceAfter,
+          kind: input.kind,
+          referenceId: input.referenceId,
+          note: input.note,
+          createdBy: input.createdBy,
+        })
+        .returning();
+      return ledger;
+    } catch (e) {
+      if (isPgUniqueViolation(e) && input.referenceId) {
+        const dup = await tx
+          .select()
+          .from(shopWalletLedger)
+          .where(
+            and(
+              eq(shopWalletLedger.kind, input.kind),
+              eq(shopWalletLedger.referenceId, input.referenceId)
+            )
+          )
+          .limit(1);
+        if (dup[0]) {
+          throw new OrderEngineError("duplicate_payment", "duplicate wallet entry", 409);
+        }
+      }
+      throw e;
+    }
   });
 }
 

@@ -111,6 +111,22 @@ export async function completeJob(id: string) {
     .where(eq(internalQueueJobs.id, id));
 }
 
+export async function requeueJobModuleDisabled(id: string, delayMs = 300_000) {
+  const db = getDb();
+  if (!db) return;
+  const runAfter = new Date(Date.now() + delayMs);
+  await db.execute(sql`
+    UPDATE internal_queue_jobs
+    SET status = 'pending',
+        locked_at = NULL,
+        locked_by = NULL,
+        attempts = GREATEST(attempts - 1, 0),
+        run_after = ${runAfter},
+        updated_at = ${new Date()}
+    WHERE id = ${id}
+  `);
+}
+
 export async function failJob(id: string, error: string) {
   const db = getDb();
   if (!db) {

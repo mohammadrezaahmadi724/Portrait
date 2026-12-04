@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "../../db/client";
 import { userApiTokenRequests } from "../../db/schema";
 
@@ -24,7 +24,12 @@ export async function approveUserApiTokenRequest(input: {
       capabilitiesJson: input.capabilities,
       approvedByUserId: input.adminUserId,
     })
-    .where(eq(userApiTokenRequests.id, input.requestId))
+    .where(
+      and(
+        eq(userApiTokenRequests.id, input.requestId),
+        eq(userApiTokenRequests.status, "pending")
+      )
+    )
     .returning();
   if (!row) return { error: "not found" };
   return { plainToken: plain };

@@ -30,6 +30,8 @@ export const templateActivationTokens = pgTable("template_activation_tokens", {
   templateProductId: uuid("template_product_id").notNull(),
   domain: text("domain").notNull(),
   tokenHash: text("token_hash").notNull(),
+  tokenCiphertext: text("token_ciphertext"),
+  plainShownAt: timestamp("plain_shown_at", { withTimezone: true }),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

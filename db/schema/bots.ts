@@ -6,7 +6,9 @@ import {
   timestamp,
   jsonb,
   uniqueIndex,
+  bigint,
 } from "drizzle-orm/pg-core";
+import { users } from "./auth";
 
 export const messengerBotUserLinks = pgTable(
   "messenger_bot_user_links",
@@ -32,6 +34,25 @@ export const messengerBots = pgTable("messenger_bots", {
   encryptedToken: text("encrypted_token").notNull(),
   enabled: boolean("enabled").notNull().default(false),
   webhookSecret: text("webhook_secret"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const telegramProcessedUpdates = pgTable(
+  "telegram_processed_updates",
+  {
+    updateId: bigint("update_id", { mode: "number" }).primaryKey(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  }
+);
+
+export const telegramLinkCodes = pgTable("telegram_link_codes", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+  codeHash: text("code_hash").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -1,14 +1,17 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "../../db/client";
-import { shopPlans, shopSubscriptions } from "../../db/schema";
+import { shopOrders, shopPlans, shopSubscriptions } from "../../db/schema";
 import { enqueueJob } from "../queue/internal-queue";
+import { isPgUniqueViolation } from "../db/pg-errors";
+import { OrderEngineError } from "../store/order-errors";
 
 export const SUBSCRIPTION_EXPIRY_JOB = "subscription_expiry_reminder";
 
-export async function createSubscription(input: {
+export async function createSubscriptionForOrderItem(input: {
   userId: string;
   productId: string;
   planId?: string;
+  sourceOrderItemId: string;
   startedAt?: Date;
 }) {
   const db = getDb();
@@ -24,46 +27,94 @@ export async function createSubscription(input: {
     if (plan[0]?.durationDays) durationDays = plan[0].durationDays;
   }
   const ends = new Date(started.getTime() + durationDays * 86400000);
-  const [sub] = await db
-    .insert(shopSubscriptions)
-    .values({
-      userId: input.userId,
-      productId: input.productId,
-      planId: input.planId,
-      startedAt: started,
-      endsAt: ends,
-      status: "active",
-    })
-    .returning();
-  const remindAt = new Date(ends.getTime() - 3 * 86400000);
-  if (remindAt > new Date()) {
-    await enqueueJob(SUBSCRIPTION_EXPIRY_JOB, { subscriptionId: sub.id }, remindAt);
+  try {
+    const [sub] = await db
+      .insert(shopSubscriptions)
+      .values({
+        userId: input.userId,
+        productId: input.productId,
+        planId: input.planId,
+        sourceOrderItemId: input.sourceOrderItemId,
+        startedAt: started,
+        endsAt: ends,
+        status: "active",
+      })
+      .returning();
+    const remindAt = new Date(ends.getTime() - 3 * 86400000);
+    if (remindAt > new Date()) {
+      await enqueueJob(SUBSCRIPTION_EXPIRY_JOB, { subscriptionId: sub.id }, remindAt);
+    }
+    return sub;
+  } catch (e) {
+    if (isPgUniqueViolation(e)) {
+      const rows = await db
+        .select()
+        .from(shopSubscriptions)
+        .where(eq(shopSubscriptions.sourceOrderItemId, input.sourceOrderItemId))
+        .limit(1);
+      return rows[0] ?? null;
+    }
+    throw e;
   }
-  return sub;
 }
 
-/** ارتقا: قیمت پلن مقصد — بدون proration (نیازمند تصمیم) */
-export async function upgradeSubscriptionPlan(
-  subscriptionId: string,
-  targetPlanId: string
-) {
+/** فقط بعد از پرداخت تأییدشده — ارتقا با قیمت کامل پلن مقصد (بدون proration؛ نیازمند تصمیم) */
+export async function upgradeSubscriptionPlanAfterPayment(input: {
+  subscriptionId: string;
+  targetPlanId: string;
+  paidOrderId: string;
+  userId: string;
+}) {
   const db = getDb();
-  if (!db) throw new Error("DATABASE_URL not configured");
+  if (!db) throw new OrderEngineError("no_database", "no db", 503);
+  const orderRows = await db
+    .select()
+    .from(shopOrders)
+    .where(
+      and(
+        eq(shopOrders.id, input.paidOrderId),
+        eq(shopOrders.userId, input.userId)
+      )
+    )
+    .limit(1);
+  const order = orderRows[0];
+  if (
+    !order ||
+    (order.status !== "paid" &&
+      order.status !== "fulfillment" &&
+      order.status !== "completed")
+  ) {
+    throw new OrderEngineError("invalid_order_state", "upgrade requires paid order", 409);
+  }
+  const subs = await db
+    .select()
+    .from(shopSubscriptions)
+    .where(
+      and(
+        eq(shopSubscriptions.id, input.subscriptionId),
+        eq(shopSubscriptions.userId, input.userId)
+      )
+    )
+    .limit(1);
+  if (!subs[0]) {
+    throw new OrderEngineError("not_found", "subscription not found", 404);
+  }
   const plan = await db
     .select()
     .from(shopPlans)
-    .where(eq(shopPlans.id, targetPlanId))
+    .where(eq(shopPlans.id, input.targetPlanId))
     .limit(1);
-  if (!plan[0]) throw new Error("plan not found");
+  if (!plan[0]) {
+    throw new OrderEngineError("invalid_plan", "plan not found", 400);
+  }
   const [updated] = await db
     .update(shopSubscriptions)
-    .set({ planId: targetPlanId })
-    .where(eq(shopSubscriptions.id, subscriptionId))
+    .set({ planId: input.targetPlanId })
+    .where(eq(shopSubscriptions.id, input.subscriptionId))
     .returning();
   return { subscription: updated, chargeAmount: plan[0].priceAmount };
 }
 
-/** Only after confirmed payment (post_order_paid job) */
 export async function renewSubscriptionAfterPayment(subscriptionId: string) {
   const db = getDb();
   if (!db) throw new Error("DATABASE_URL not configured");

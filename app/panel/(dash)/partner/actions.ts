@@ -2,6 +2,9 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { and, eq } from "drizzle-orm";
+import { getDb } from "../../../../db/client";
+import { userApiTokenRequests } from "../../../../db/schema";
 import { requireStaffOrAdmin } from "../../../../lib/panel/auth-context";
 import { isModuleEnabled } from "../../../../lib/modules/registry";
 import { approveUserApiTokenRequest } from "../../../../lib/tokens/user-api";
@@ -13,6 +16,16 @@ export async function approveTokenRequest(formData: FormData) {
   const admin = await requireStaffOrAdmin();
   if (admin.role !== "admin") throw new Error("admin required");
   const id = String(formData.get("id"));
+  const db = getDb();
+  if (!db) throw new Error("no db");
+  const pending = await db
+    .select()
+    .from(userApiTokenRequests)
+    .where(
+      and(eq(userApiTokenRequests.id, id), eq(userApiTokenRequests.status, "pending"))
+    )
+    .limit(1);
+  if (!pending[0]) throw new Error("not pending");
   const result = await approveUserApiTokenRequest({
     requestId: id,
     adminUserId: admin.id,
@@ -29,13 +42,4 @@ export async function approveTokenRequest(formData: FormData) {
     });
   }
   revalidatePath("/panel/partner");
-}
-
-export async function readAndClearOneTimeToken(): Promise<string | null> {
-  const jar = await cookies();
-  const token = jar.get(ONE_TIME_COOKIE)?.value ?? null;
-  if (token) {
-    jar.delete(ONE_TIME_COOKIE);
-  }
-  return token;
 }

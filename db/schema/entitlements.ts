@@ -6,7 +6,9 @@ import {
   bigint,
   timestamp,
   jsonb,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { shopOrderItems } from "./commerce";
 import { users } from "./auth";
 import { shopPlans, shopProducts } from "./store";
 
@@ -24,20 +26,31 @@ export const shopEntitlementDefinitions = pgTable("shop_entitlement_definitions"
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const shopUserEntitlements = pgTable("shop_user_entitlements", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id),
-  definitionId: uuid("definition_id")
-    .notNull()
-    .references(() => shopEntitlementDefinitions.id),
-  quotaRemaining: integer("quota_remaining"),
-  validFrom: timestamp("valid_from", { withTimezone: true }).notNull().defaultNow(),
-  validUntil: timestamp("valid_until", { withTimezone: true }),
-  metadata: jsonb("metadata").notNull().default({}),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const shopUserEntitlements = pgTable(
+  "shop_user_entitlements",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    definitionId: uuid("definition_id")
+      .notNull()
+      .references(() => shopEntitlementDefinitions.id),
+    sourceOrderItemId: uuid("source_order_item_id").references(
+      () => shopOrderItems.id
+    ),
+    quotaRemaining: integer("quota_remaining"),
+    validFrom: timestamp("valid_from", { withTimezone: true }).notNull().defaultNow(),
+    validUntil: timestamp("valid_until", { withTimezone: true }),
+    metadata: jsonb("metadata").notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    sourceItemUnique: uniqueIndex("shop_user_entitlements_source_order_item").on(
+      t.sourceOrderItemId
+    ),
+  })
+);
 
 export const shopEntitlementUsage = pgTable("shop_entitlement_usage", {
   id: uuid("id").defaultRandom().primaryKey(),

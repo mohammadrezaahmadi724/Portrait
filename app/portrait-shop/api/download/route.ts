@@ -12,6 +12,8 @@ import {
   verifyDownloadToken,
 } from "../../../../lib/downloads/signed-url";
 import { isModuleEnabled } from "../../../../lib/modules/registry";
+import { clientIpFromRequest } from "../../../../lib/http/client-ip";
+import { attachmentContentDisposition } from "../../../../lib/http/content-disposition";
 
 export async function GET(request: Request) {
   if (!(await isModuleEnabled("store"))) {
@@ -57,13 +59,13 @@ export async function GET(request: Request) {
   } catch {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
-  await logDownload(parsed.assetId, parsed.userId, request.headers.get("x-forwarded-for") ?? undefined);
+  await logDownload(parsed.assetId, parsed.userId, clientIpFromRequest(request));
   const nodeStream = createReadStream(full);
   const webStream = Readable.toWeb(nodeStream) as ReadableStream;
   return new NextResponse(webStream, {
     headers: {
       "Content-Type": "application/octet-stream",
-      "Content-Disposition": `attachment; filename="${path.basename(asset.fileName)}"`,
+      "Content-Disposition": attachmentContentDisposition(asset.fileName),
     },
   });
 }

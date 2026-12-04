@@ -4,7 +4,8 @@ import { parseJsonBody } from "../../../../lib/http/parse-json";
 import { checkIpRateLimit } from "../../../../lib/rate-limit/ip-bucket";
 
 export async function POST(request: Request) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const { clientIpFromRequest } = await import("../../../../lib/http/client-ip");
+  const ip = clientIpFromRequest(request);
   const bucket = `template_verify:${ip}:${new Date().toISOString().slice(0, 16)}`;
   if (!(await checkIpRateLimit(bucket, 30))) {
     return NextResponse.json({ valid: false, reason: "rate limit" }, { status: 429 });

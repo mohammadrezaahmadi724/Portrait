@@ -1,0 +1,1 @@
+export const TELEGRAM_UPDATE_JOB = "telegram_update";

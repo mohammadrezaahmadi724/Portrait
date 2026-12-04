@@ -41,6 +41,7 @@ export const zarinpalGateway: PaymentGatewayAdapter = {
       body: JSON.stringify({
         merchant_id: c.merchantId,
         amount: Math.round(Number(input.amount)),
+        currency: input.currency === "IRR" ? "IRR" : "IRT",
         description: input.description,
         callback_url: input.callbackUrl,
         metadata: input.mobile ? { mobile: input.mobile } : undefined,
@@ -75,6 +76,7 @@ export const zarinpalGateway: PaymentGatewayAdapter = {
         merchant_id: c.merchantId,
         authority: input.authority,
         amount: Math.round(Number(input.amount)),
+        currency: "IRR",
       }),
     });
     const data = await res.json();

@@ -7,6 +7,7 @@ import { formatPriceFrom } from "../../../../lib/portrait-shop/format-price";
 import { isModuleEnabled } from "../../../../lib/modules/registry";
 import { getSiteUrl } from "../../../../lib/site-url";
 import { safeJsonLdStringify } from "../../../../lib/portrait-shop/json-ld";
+import { randomUUID } from "crypto";
 import { startCheckout } from "./actions";
 
 export default async function ProductPage({
@@ -49,6 +50,7 @@ export default async function ProductPage({
       lowPrice: plans[0]?.priceAmount?.toString() ?? product.priceAmount.toString(),
     },
   };
+  const checkoutNonce = randomUUID();
   const breadcrumbSchema = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -110,6 +112,7 @@ export default async function ProductPage({
         <h2>خرید</h2>
         <form action={startCheckout}>
           <input type="hidden" name="productId" value={product.id} />
+          <input type="hidden" name="checkoutNonce" value={checkoutNonce} />
           {plans.length > 0 && (
             <p>
               <label>

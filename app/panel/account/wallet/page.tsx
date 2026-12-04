@@ -2,7 +2,9 @@ import { desc, eq } from "drizzle-orm";
 import { getDb } from "../../../../db/client";
 import { shopWalletLedger, shopWallets } from "../../../../db/schema";
 import { guardCustomerPortal } from "../../../../lib/panel/customer-access";
+import { randomUUID } from "crypto";
 import { startWalletTopup } from "./actions";
+import { walletTopupLimits } from "../../../../lib/wallet/topup-order";
 
 export default async function CustomerWalletPage() {
   const user = await guardCustomerPortal("wallet");
@@ -25,6 +27,9 @@ export default async function CustomerWalletPage() {
       .orderBy(desc(shopWalletLedger.createdAt))
       .limit(30));
 
+  const topup = walletTopupLimits();
+  const topupNonce = randomUUID();
+
   return (
     <>
       <h2 style={{ marginTop: 0 }}>کیف پول</h2>
@@ -32,17 +37,31 @@ export default async function CustomerWalletPage() {
         موجودی:{" "}
         {wallet ? `${wallet.balanceRial.toString()} ریال` : "۰ ریال (حساب باز نشده)"}
       </p>
-      <form action={startWalletTopup} className="panel-card">
-        <label>
-          شارژ (ریال)
-          <br />
-          <input name="amountRial" type="number" min="1000" required />
-        </label>
-        <input type="hidden" name="paymentMethod" value="zarinpal" />
-        <button className="panel-btn" type="submit">
-          پرداخت با زرین‌پال
-        </button>
-      </form>
+      {topup.enabled ? (
+        <form action={startWalletTopup} className="panel-card">
+          <label>
+            شارژ (ریال)
+            <br />
+            <input
+              name="amountRial"
+              type="number"
+              min={topup.min?.toString()}
+              max={topup.max?.toString()}
+              required
+            />
+          </label>
+          <input type="hidden" name="paymentMethod" value="zarinpal" />
+          <input type="hidden" name="checkoutNonce" value={topupNonce} />
+          <button className="panel-btn" type="submit">
+            پرداخت با زرین‌پال
+          </button>
+        </form>
+      ) : (
+        <p className="panel-muted">
+          شارژ کیف پول غیرفعال است. WALLET_TOPUP_MIN_RIAL و WALLET_TOPUP_MAX_RIAL را در env
+          تنظیم کنید.
+        </p>
+      )}
       {!ledger?.length && <p className="panel-muted">تراکنشی ثبت نشده است.</p>}
       {ledger?.map((t) => (
         <div key={t.id} className="panel-card">

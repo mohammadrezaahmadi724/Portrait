@@ -14,7 +14,8 @@ export async function submitServiceRequest(formData: FormData) {
     throw new Error("module disabled");
   }
   const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const { clientIpFromHeaders } = await import("../../../../lib/http/client-ip");
+  const ip = clientIpFromHeaders(h);
   const bucket = `service_request:${ip}:${new Date().toISOString().slice(0, 13)}`;
   if (!(await checkIpRateLimit(bucket, 20))) {
     throw new Error("rate limit");

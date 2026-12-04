@@ -48,6 +48,7 @@ export async function resolveOrderLine(
   }
   let unitIrr: bigint;
   const fx: Record<string, unknown> = {};
+  const pricingCurrency = plan?.currency ?? product.currency;
   if (plan) {
     if (plan.currency === "USD") {
       const rateRows = await tx
@@ -61,10 +62,12 @@ export async function resolveOrderLine(
       }
       const usd = Number(plan.priceAmount);
       unitIrr = BigInt(Math.round(usd * Number(rate.rateIrrPerUsd)));
-      fx.usdAmount = usd;
-      fx.rateIrrPerUsd = rate.rateIrrPerUsd;
+      fx.pricingCurrency = "USD";
+      fx.pricingUsdAmount = usd;
+      fx.pricingFxRateIrrPerUsd = rate.rateIrrPerUsd;
     } else {
       unitIrr = plan.priceAmount;
+      fx.pricingCurrency = "IRR";
     }
   } else if (product.currency === "USD") {
     const rateRows = await tx
@@ -76,14 +79,17 @@ export async function resolveOrderLine(
     if (!rate) {
       throw new OrderEngineError("no_fx_rate", "usd rate missing", 503);
     }
-    const usd = product.priceUsdStored
-      ? Number(product.priceUsdStored)
-      : Number(product.priceAmount);
-    unitIrr = product.priceIrrComputed ?? BigInt(Math.round(usd * Number(rate.rateIrrPerUsd)));
-    fx.usdAmount = usd;
-    fx.rateIrrPerUsd = rate.rateIrrPerUsd;
+    if (product.priceUsdStored == null) {
+      throw new OrderEngineError("invalid_price", "usd product price missing", 503);
+    }
+    const usd = Number(product.priceUsdStored);
+    unitIrr = BigInt(Math.round(usd * Number(rate.rateIrrPerUsd)));
+    fx.pricingCurrency = "USD";
+    fx.pricingUsdAmount = usd;
+    fx.pricingFxRateIrrPerUsd = rate.rateIrrPerUsd;
   } else {
     unitIrr = product.priceAmount;
+    fx.pricingCurrency = pricingCurrency;
   }
   const lineTotal = unitIrr * BigInt(qty);
   return {

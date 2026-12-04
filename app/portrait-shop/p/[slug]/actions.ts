@@ -10,6 +10,8 @@ export async function startCheckout(formData: FormData) {
     | "zarinpal"
     | "wallet";
   const domain = String(formData.get("domain") ?? "");
+  const checkoutNonce = String(formData.get("checkoutNonce") ?? "");
+  const accountDeliveryType = String(formData.get("accountDeliveryType") ?? "");
   if (!productId) {
     throw new Error("invalid");
   }
@@ -19,6 +21,8 @@ export async function startCheckout(formData: FormData) {
       planId,
       paymentMethod,
       domain: domain || undefined,
+      checkoutNonce,
+      accountDeliveryType: accountDeliveryType || undefined,
     });
   } catch (e) {
     if (e instanceof OrderEngineError) {

@@ -1,7 +1,7 @@
 import { guardPanelPage } from "../../../../lib/panel/page-access";
 import { getDb } from "../../../../db/client";
 import { channelPublishQueue, messengerBots } from "../../../../db/schema";
-import { approveChannelPublish } from "./actions";
+import { approveChannelPublish, registerTelegramWebhook } from "./actions";
 
 export default async function BotsAdminPage() {
   await guardPanelPage("messenger_bots");
@@ -14,7 +14,12 @@ export default async function BotsAdminPage() {
   return (
     <>
       <h2 style={{ marginTop: 0 }}>ربات و کانال</h2>
-      <p className="panel-muted">ارسال واقعی فقط با مستند رسمی و send:true.</p>
+      <p className="panel-muted">ارسال واقعی فقط با TELEGRAM_SEND_ENABLED=true.</p>
+      <form action={registerTelegramWebhook}>
+        <button className="panel-btn" type="submit">
+          setWebhook (message, callback_query)
+        </button>
+      </form>
       {!bots.length && <p className="panel-muted">ربات ثبت نشده است.</p>}
       <h3>صف انتشار کانال</h3>
       {!queue?.length && <p className="panel-muted">صف خالی است.</p>}

@@ -1,12 +1,25 @@
-import { eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { getDb } from "../../db/client";
-import { shopOrderItems, shopOrders } from "../../db/schema";
+import {
+  shopEntitlementDefinitions,
+  shopFulfillments,
+  shopOrderItems,
+  shopOrders,
+  shopUserEntitlements,
+  templateActivationTokens,
+} from "../../db/schema";
 import { createFulfillmentForOrderItem } from "../fulfillment/dispatch";
-import { createSubscription, renewSubscriptionAfterPayment } from "../subscriptions/lifecycle";
+import {
+  createSubscriptionForOrderItem,
+  renewSubscriptionAfterPayment,
+  upgradeSubscriptionPlanAfterPayment,
+} from "../subscriptions/lifecycle";
 import { applyWalletDelta } from "../wallet/ledger";
-import { createHash, randomBytes } from "crypto";
-import { templateActivationTokens } from "../../db/schema";
 import { isModuleEnabled } from "../modules/registry";
+import { isPgUniqueViolation } from "../db/pg-errors";
+import { encryptTemplateActivationPlain } from "../tokens/template-token-crypto";
+
+const manualProductTypes = ["sim_card", "gift_card", "virtual_number"];
 
 export async function runPostOrderPaid(orderId: string) {
   const db = getDb();
@@ -18,48 +31,167 @@ export async function runPostOrderPaid(orderId: string) {
     .limit(1);
   const order = orders[0];
   if (!order?.userId) return { ok: false, message: "no user" };
+
   const meta = order.metadata as { kind?: string };
   if (meta.kind === "wallet_topup") {
-    await applyWalletDelta({
-      userId: order.userId,
-      amountRial: order.totalAmount,
-      kind: "gateway_topup",
-      referenceId: order.id,
-      note: "شارژ کیف پول",
-    });
+    try {
+      await applyWalletDelta({
+        userId: order.userId,
+        amountRial: order.totalAmount,
+        kind: "gateway_topup",
+        referenceId: order.id,
+        note: "شارژ کیف پول",
+      });
+    } catch (e) {
+      return {
+        ok: false,
+        message: e instanceof Error ? e.message : "wallet topup failed",
+      };
+    }
+    await db
+      .update(shopOrders)
+      .set({ status: "completed", updatedAt: new Date() })
+      .where(eq(shopOrders.id, orderId));
     return { ok: true, message: "wallet topped up" };
   }
+
+  await db
+    .update(shopOrders)
+    .set({ status: "fulfillment", updatedAt: new Date() })
+    .where(and(eq(shopOrders.id, orderId), eq(shopOrders.status, "paid")));
+
   const items = await db
     .select()
     .from(shopOrderItems)
     .where(eq(shopOrderItems.orderId, orderId));
+
+  let pendingManual = false;
   for (const item of items) {
-    const cfg = item.configJson as { productType?: string; accountDeliveryType?: string };
-    await createFulfillmentForOrderItem(item.id);
-    const renewId = (item.configJson as { renewSubscriptionId?: string })
-      .renewSubscriptionId;
-    if (renewId) {
-      await renewSubscriptionAfterPayment(renewId);
+    const cfg = item.configJson as {
+      productType?: string;
+      renewSubscriptionId?: string;
+      upgradeSubscriptionId?: string;
+      targetPlanId?: string;
+      domain?: string;
+    };
+
+    try {
+      await createFulfillmentForOrderItem(item.id);
+    } catch (e) {
+      if (!isPgUniqueViolation(e)) throw e;
+    }
+
+    if (cfg.renewSubscriptionId) {
+      await renewSubscriptionAfterPayment(cfg.renewSubscriptionId);
+    } else if (cfg.upgradeSubscriptionId && cfg.targetPlanId) {
+      await upgradeSubscriptionPlanAfterPayment({
+        subscriptionId: cfg.upgradeSubscriptionId,
+        targetPlanId: cfg.targetPlanId,
+        paidOrderId: orderId,
+        userId: order.userId,
+      });
     } else if (cfg.productType === "subscription" && item.productId) {
-      await createSubscription({
+      await createSubscriptionForOrderItem({
         userId: order.userId,
         productId: item.productId,
         planId: item.planId ?? undefined,
+        sourceOrderItemId: item.id,
       });
     }
-    if (cfg.productType === "template" && (await isModuleEnabled("template_activation_token"))) {
-      const domain = String((item.configJson as { domain?: string }).domain ?? "").trim();
+
+    await grantEntitlementsForOrderItem(order.userId, item);
+
+    if (
+      cfg.productType === "template" &&
+      (await isModuleEnabled("template_activation_token"))
+    ) {
+      const domain = String(cfg.domain ?? "").trim();
       if (domain) {
-        const plain = randomBytes(24).toString("hex");
-        const tokenHash = createHash("sha256").update(plain).digest("hex");
-        await db.insert(templateActivationTokens).values({
-          orderItemId: item.id,
-          templateProductId: item.productId!,
-          domain: domain.toLowerCase(),
-          tokenHash,
-        });
+        await insertTemplateToken(item, domain);
       }
     }
+
+    const pType = cfg.productType ?? "";
+    if (manualProductTypes.includes(pType)) {
+      pendingManual = true;
+    }
   }
-  return { ok: true, message: "fulfillment queued" };
+
+  if (!pendingManual) {
+    const open = await db
+      .select()
+      .from(shopFulfillments)
+      .innerJoin(shopOrderItems, eq(shopOrderItems.id, shopFulfillments.orderItemId))
+      .where(
+        and(eq(shopOrderItems.orderId, orderId), eq(shopFulfillments.status, "pending"))
+      )
+      .limit(1);
+    if (!open[0]) {
+      await db
+        .update(shopOrders)
+        .set({ status: "completed", updatedAt: new Date() })
+        .where(eq(shopOrders.id, orderId));
+    }
+  }
+
+  return { ok: true, message: "fulfillment done" };
+}
+
+async function grantEntitlementsForOrderItem(
+  userId: string,
+  item: typeof shopOrderItems.$inferSelect
+) {
+  const db = getDb();
+  if (!db || !item.productId) return;
+  const defs = await db
+    .select()
+    .from(shopEntitlementDefinitions)
+    .where(
+      item.planId
+        ? or(
+            eq(shopEntitlementDefinitions.productId, item.productId),
+            eq(shopEntitlementDefinitions.planId, item.planId)
+          )
+        : eq(shopEntitlementDefinitions.productId, item.productId)
+    );
+  const now = new Date();
+  for (const def of defs) {
+    const validUntil =
+      def.durationDays != null
+        ? new Date(now.getTime() + def.durationDays * 86400000)
+        : null;
+    try {
+      await db.insert(shopUserEntitlements).values({
+        userId,
+        definitionId: def.id,
+        sourceOrderItemId: item.id,
+        quotaRemaining: def.quotaTotal,
+        validFrom: now,
+        validUntil,
+        metadata: { source: "order_fulfillment" },
+      });
+    } catch (e) {
+      if (!isPgUniqueViolation(e)) throw e;
+    }
+  }
+}
+
+async function insertTemplateToken(
+  item: typeof shopOrderItems.$inferSelect,
+  domain: string
+) {
+  const db = getDb();
+  if (!db || !item.productId) return;
+  const { ciphertext, tokenHash } = encryptTemplateActivationPlain();
+  try {
+    await db.insert(templateActivationTokens).values({
+      orderItemId: item.id,
+      templateProductId: item.productId,
+      domain: domain.toLowerCase(),
+      tokenHash,
+      tokenCiphertext: ciphertext,
+    });
+  } catch (e) {
+    if (!isPgUniqueViolation(e)) throw e;
+  }
 }

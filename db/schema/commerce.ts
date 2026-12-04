@@ -9,6 +9,7 @@ import {
   jsonb,
   uniqueIndex,
   check,
+  numeric,
 } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 import { shopPlans, shopProducts } from "./store";
@@ -21,16 +22,22 @@ export const shopOrders = pgTable("shop_orders", {
   currency: text("currency").notNull().default("IRR"),
   totalAmount: bigint("total_amount", { mode: "bigint" }).notNull().default(sql`0`),
   idempotencyKey: text("idempotency_key"),
+  partnerKey: text("partner_key").notNull().default(""),
   partnerId: uuid("partner_id"),
   partnerExternalId: text("partner_external_id"),
+  pricingUsdTotal: numeric("pricing_usd_total", { precision: 18, scale: 4 }),
+  pricingFxRateIrrPerUsd: numeric("pricing_fx_rate_irr_per_usd", {
+    precision: 18,
+    scale: 4,
+  }),
   metadata: jsonb("metadata").notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   partnerExt: uniqueIndex("shop_orders_partner_ext").on(t.partnerId, t.partnerExternalId),
-  idemSource: uniqueIndex("shop_orders_idem_source").on(
+  idemSource: uniqueIndex("shop_orders_idem_source_partner_key").on(
     t.source,
-    t.partnerId,
+    t.partnerKey,
     t.idempotencyKey
   ),
 }));
@@ -103,17 +110,28 @@ export const shopWalletLedger = pgTable(
   })
 );
 
-export const shopSubscriptions = pgTable("shop_subscriptions", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id),
-  productId: uuid("product_id")
-    .notNull()
-    .references(() => shopProducts.id),
-  planId: uuid("plan_id").references(() => shopPlans.id),
-  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
-  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
-  status: text("status").notNull().default("active"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const shopSubscriptions = pgTable(
+  "shop_subscriptions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => shopProducts.id),
+    planId: uuid("plan_id").references(() => shopPlans.id),
+    sourceOrderItemId: uuid("source_order_item_id").references(
+      () => shopOrderItems.id
+    ),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    sourceItemUnique: uniqueIndex("shop_subscriptions_source_order_item").on(
+      t.sourceOrderItemId
+    ),
+  })
+);

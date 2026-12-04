@@ -1,4 +1,4 @@
-import { claimNextJob, completeJob, failJob } from "../queue/internal-queue";
+import { claimNextJob, completeJob, failJob, requeueJobModuleDisabled } from "../queue/internal-queue";
 import {
   DAILY_REPORT_JOB_TYPE,
   runDailyUserStaffReport,
@@ -16,6 +16,13 @@ import { SUBSCRIPTION_EXPIRY_JOB } from "../subscriptions/lifecycle";
 import { POST_ORDER_PAID_JOB } from "./post-payment";
 import { runPostOrderPaid } from "./fulfill-order";
 import { isModuleEnabled } from "../modules/registry";
+import { PAYMENT_RECONCILE_JOB, runPaymentReconcile } from "./payment-reconcile";
+import {
+  CANCEL_STALE_ORDERS_JOB,
+  runCancelStalePendingOrders,
+} from "./cancel-stale-orders";
+import { RATE_LIMIT_CLEANUP_JOB, runRateLimitCleanup } from "./rate-limit-cleanup";
+import { TELEGRAM_UPDATE_JOB } from "../telegram/queue";
 
 const JOB_MODULES: Record<string, string> = {
   daily_user_staff_report: "reports",
@@ -24,6 +31,9 @@ const JOB_MODULES: Record<string, string> = {
   bot_price_update: "messenger_bots",
   channel_publish: "messenger_bots",
   post_order_paid: "store",
+  payment_reconcile: "payments",
+  cancel_stale_pending_orders: "store",
+  telegram_update: "messenger_bots",
 };
 
 export async function processQueueBatch(workerId: string, limit = 5) {
@@ -36,7 +46,7 @@ export async function processQueueBatch(workerId: string, limit = 5) {
     try {
       const moduleKey = JOB_MODULES[job.jobType];
       if (moduleKey && !(await isModuleEnabled(moduleKey))) {
-        await failJob(job.id, "module disabled");
+        await requeueJobModuleDisabled(job.id);
         results.push({ id: job.id, jobType: job.jobType, ok: false });
         continue;
       }
@@ -79,6 +89,30 @@ export async function processQueueBatch(workerId: string, limit = 5) {
           results.push({ id: job.id, jobType: job.jobType, ok: false });
           continue;
         }
+      } else if (job.jobType === PAYMENT_RECONCILE_JOB) {
+        const out = await runPaymentReconcile();
+        if (!out.ok) {
+          await failJob(job.id, out.message);
+          results.push({ id: job.id, jobType: job.jobType, ok: false });
+          continue;
+        }
+      } else if (job.jobType === CANCEL_STALE_ORDERS_JOB) {
+        const out = await runCancelStalePendingOrders();
+        if (!out.ok) {
+          await failJob(job.id, out.message);
+          results.push({ id: job.id, jobType: job.jobType, ok: false });
+          continue;
+        }
+      } else if (job.jobType === RATE_LIMIT_CLEANUP_JOB) {
+        const out = await runRateLimitCleanup();
+        if (!out.ok) {
+          await failJob(job.id, out.message);
+          results.push({ id: job.id, jobType: job.jobType, ok: false });
+          continue;
+        }
+      } else if (job.jobType === TELEGRAM_UPDATE_JOB) {
+        const { processTelegramUpdateJob } = await import("../telegram/process-update");
+        await processTelegramUpdateJob(job.payload as { update?: unknown });
       }
       await completeJob(job.id);
       results.push({ id: job.id, jobType: job.jobType, ok: true });

@@ -20,3 +20,19 @@ export async function resolveBotLinkedUserId(
     .limit(1);
   return rows[0]?.userId ?? null;
 }
+
+export async function linkMessengerUser(
+  platform: string,
+  externalUserId: string,
+  userId: string
+) {
+  const db = getDb();
+  if (!db) throw new Error("no db");
+  await db
+    .insert(messengerBotUserLinks)
+    .values({ platform, externalUserId, userId })
+    .onConflictDoUpdate({
+      target: [messengerBotUserLinks.platform, messengerBotUserLinks.externalUserId],
+      set: { userId },
+    });
+}
