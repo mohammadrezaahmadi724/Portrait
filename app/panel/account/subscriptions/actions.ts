@@ -1,6 +1,5 @@
 "use server";
 
-import { randomUUID } from "crypto";
 import { eq } from "drizzle-orm";
 import { getDb } from "../../../../db/client";
 import { shopPlans, shopSubscriptions } from "../../../../db/schema";
@@ -10,15 +9,14 @@ import { checkoutFromWebsite } from "../../../../lib/checkout/website-checkout";
 export async function startRenewCheckout(formData: FormData) {
   const user = await guardCustomerPortal("customer_portal");
   const subscriptionId = String(formData.get("subscriptionId"));
-  const nonce = String(formData.get("checkoutNonce") ?? randomUUID());
+  const nonce = String(formData.get("checkoutNonce") ?? "").trim();
+  if (!nonce) throw new Error("checkout nonce required");
   const db = getDb();
   if (!db) throw new Error("no db");
   const sub = await db
     .select()
     .from(shopSubscriptions)
-    .where(
-      eq(shopSubscriptions.id, subscriptionId)
-    )
+    .where(eq(shopSubscriptions.id, subscriptionId))
     .limit(1);
   if (!sub[0] || sub[0].userId !== user.id) throw new Error("forbidden");
   const productId = sub[0].productId;
@@ -37,7 +35,8 @@ export async function startUpgradeCheckout(formData: FormData) {
   const user = await guardCustomerPortal("customer_portal");
   const subscriptionId = String(formData.get("subscriptionId"));
   const targetPlanId = String(formData.get("targetPlanId"));
-  const nonce = String(formData.get("checkoutNonce") ?? randomUUID());
+  const nonce = String(formData.get("checkoutNonce") ?? "").trim();
+  if (!nonce) throw new Error("checkout nonce required");
   const db = getDb();
   if (!db) throw new Error("no db");
   const sub = await db

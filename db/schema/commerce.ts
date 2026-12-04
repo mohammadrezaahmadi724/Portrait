@@ -68,6 +68,7 @@ export const shopPayments = pgTable("shop_payments", {
   idempotencyKey: text("idempotency_key"),
   verifiedAt: timestamp("verified_at", { withTimezone: true }),
   rawCallback: jsonb("raw_callback"),
+  lastError: text("last_error"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
   payIdem: uniqueIndex("shop_payments_idempotency").on(t.idempotencyKey),
@@ -132,6 +133,25 @@ export const shopSubscriptions = pgTable(
   (t) => ({
     sourceItemUnique: uniqueIndex("shop_subscriptions_source_order_item").on(
       t.sourceOrderItemId
+    ),
+  })
+);
+
+export const shopSubscriptionRenewals = pgTable(
+  "shop_subscription_renewals",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    orderItemId: uuid("order_item_id")
+      .notNull()
+      .references(() => shopOrderItems.id, { onDelete: "cascade" }),
+    subscriptionId: uuid("subscription_id")
+      .notNull()
+      .references(() => shopSubscriptions.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    orderItemUnique: uniqueIndex("shop_subscription_renewals_order_item").on(
+      t.orderItemId
     ),
   })
 );

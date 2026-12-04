@@ -4,10 +4,12 @@ import { dailyReportRuns, serverLoadSnapshots } from "../../../../db/schema";
 import { guardPanelPage } from "../../../../lib/panel/page-access";
 import { enqueueDailyReportAction } from "./actions";
 import { persistServerLoadSnapshot } from "../../../../lib/metrics/server-load";
+import { loadCommerceAdminSnapshot } from "../../../../lib/reports/commerce-snapshot";
 
 export default async function ReportsPage() {
   await guardPanelPage("reports");
   const liveMetrics = await persistServerLoadSnapshot();
+  const commerce = await loadCommerceAdminSnapshot();
   const db = getDb();
   const loads = db
     ? await db.select().from(serverLoadSnapshots).limit(1)
@@ -23,6 +25,15 @@ export default async function ReportsPage() {
   return (
     <>
       <h2 style={{ marginTop: 0 }}>گزارش و بار سرور</h2>
+      <div className="panel-card">
+        <h3>فروشگاه (DB)</h3>
+        {!commerce && <p className="panel-muted">داده‌ای نیست.</p>}
+        {commerce && (
+          <pre style={{ fontSize: "0.8rem", filter: "grayscale(1)" }}>
+            {JSON.stringify(commerce, null, 2)}
+          </pre>
+        )}
+      </div>
       <div className="panel-card">
         <h3>بار سرور</h3>
         <p>{loads[0]?.status ?? "measured"}</p>

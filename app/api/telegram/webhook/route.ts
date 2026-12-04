@@ -7,7 +7,7 @@ import {
 } from "../../../../lib/telegram/secret";
 import { getDb } from "../../../../db/client";
 import { telegramProcessedUpdates } from "../../../../db/schema";
-import { enqueueJob } from "../../../../lib/queue/internal-queue";
+import { internalQueueJobs } from "../../../../db/schema";
 import { TELEGRAM_UPDATE_JOB } from "../../../../lib/telegram/queue";
 import { isPgUniqueViolation } from "../../../../lib/db/pg-errors";
 
@@ -39,14 +39,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "no db" }, { status: 503 });
   }
   try {
-    await db.insert(telegramProcessedUpdates).values({ updateId });
+    await db.transaction(async (tx) => {
+      await tx.insert(telegramProcessedUpdates).values({ updateId });
+      await tx.insert(internalQueueJobs).values({
+        jobType: TELEGRAM_UPDATE_JOB,
+        dedupeKey: String(updateId),
+        payload: { update },
+        status: "pending",
+        runAfter: new Date(),
+      });
+    });
   } catch (e) {
     if (isPgUniqueViolation(e)) {
       return NextResponse.json({ ok: true, duplicate: true });
     }
     throw e;
   }
-
-  await enqueueJob(TELEGRAM_UPDATE_JOB, { update });
   return NextResponse.json({ ok: true });
 }

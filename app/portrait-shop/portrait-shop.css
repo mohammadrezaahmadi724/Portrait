@@ -19,10 +19,14 @@
   text-decoration: none;
 }
 
+.portrait-shop {
+  --portrait-header-offset: 7.5rem;
+}
+
 .portrait-shop .shop-wrap {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
+  padding: calc(var(--portrait-header-offset) + 1.5rem) 1rem 3rem;
 }
 
 .portrait-shop .shop-card {

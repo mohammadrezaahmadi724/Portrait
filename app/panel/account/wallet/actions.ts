@@ -1,6 +1,5 @@
 "use server";
 
-import { randomUUID } from "crypto";
 import { checkoutFromWebsite } from "../../../../lib/checkout/website-checkout";
 
 export async function startWalletTopup(formData: FormData) {
@@ -10,8 +9,8 @@ export async function startWalletTopup(formData: FormData) {
     | "zarinpal"
     | "wallet";
   if (paymentMethod === "wallet") throw new Error("use zarinpal for topup");
-  const checkoutNonce =
-    String(formData.get("checkoutNonce") ?? "").trim() || randomUUID();
+  const checkoutNonce = String(formData.get("checkoutNonce") ?? "").trim();
+  if (!checkoutNonce) throw new Error("checkout nonce required");
   await checkoutFromWebsite({
     paymentMethod,
     topupRial: amount,

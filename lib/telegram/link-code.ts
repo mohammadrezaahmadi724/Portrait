@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "crypto";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { getDb } from "../../db/client";
 import { telegramLinkCodes } from "../../db/schema";
 
@@ -24,25 +24,17 @@ export async function consumeTelegramLinkCode(
   const db = getDb();
   if (!db) return null;
   const codeHash = createHash("sha256").update(code).digest("hex");
-  const now = new Date();
-  const rows = await db
-    .select()
-    .from(telegramLinkCodes)
-    .where(
-      and(
-        eq(telegramLinkCodes.codeHash, codeHash),
-        gt(telegramLinkCodes.expiresAt, now),
-        isNull(telegramLinkCodes.usedAt)
-      )
-    )
-    .limit(1);
-  const row = rows[0];
-  if (!row) return null;
-  await db
-    .update(telegramLinkCodes)
-    .set({ usedAt: now })
-    .where(eq(telegramLinkCodes.id, row.id));
+  const rows = await db.execute(sql`
+    UPDATE telegram_link_codes
+    SET used_at = now()
+  WHERE code_hash = ${codeHash}
+    AND used_at IS NULL
+    AND expires_at > now()
+    RETURNING user_id
+  `);
+  const userId = (rows as unknown as { user_id: string }[])[0]?.user_id;
+  if (!userId) return null;
   const { linkMessengerUser } = await import("../bots/resolve-user");
-  await linkMessengerUser("telegram", telegramUserId, row.userId);
-  return row.userId;
+  await linkMessengerUser("telegram", telegramUserId, userId);
+  return userId;
 }

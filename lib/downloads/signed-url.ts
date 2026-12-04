@@ -1,11 +1,13 @@
 import { createHmac, timingSafeEqual } from "crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gt, inArray } from "drizzle-orm";
 import { getDb } from "../../db/client";
 import {
   shopDownloadAssets,
   shopDownloadLogs,
   shopOrders,
   shopOrderItems,
+  shopProducts,
+  shopSubscriptions,
 } from "../../db/schema";
 
 const TTL_SEC = 900;
@@ -63,7 +65,28 @@ export async function userMayDownloadAsset(userId: string, assetId: string): Pro
       )
     )
     .limit(1);
-  return Boolean(paid[0]);
+  if (paid[0]) return true;
+  const product = await db
+    .select({ freeSub: shopProducts.freeForSubscriptionProductId })
+    .from(shopProducts)
+    .where(eq(shopProducts.id, asset.productId))
+    .limit(1);
+  const requiredSubProduct = product[0]?.freeSub;
+  if (!requiredSubProduct) return false;
+  const now = new Date();
+  const sub = await db
+    .select({ id: shopSubscriptions.id })
+    .from(shopSubscriptions)
+    .where(
+      and(
+        eq(shopSubscriptions.userId, userId),
+        eq(shopSubscriptions.productId, requiredSubProduct),
+        eq(shopSubscriptions.status, "active"),
+        gt(shopSubscriptions.endsAt, now)
+      )
+    )
+    .limit(1);
+  return Boolean(sub[0]);
 }
 
 export async function logDownload(assetId: string, userId: string, ip?: string) {

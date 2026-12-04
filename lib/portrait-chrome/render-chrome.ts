@@ -1,5 +1,6 @@
 import { renderSiteHeaderHtml } from "../../components/site-header.js";
 import { renderSiteFooterHtml } from "../../components/site-footer.js";
+import { absolutizeRelativeUrlsInHtml } from "./absolutize-urls";
 
 type StyleOnePageId =
   | "index"
@@ -11,13 +12,13 @@ type StyleOnePageId =
   | "blog-details"
   | "project";
 
-export function renderPortraitHeaderHtml(navPageId: StyleOnePageId = "index") {
-  return renderSiteHeaderHtml(navPageId);
+export function renderPortraitHeaderHtml(navPageId: StyleOnePageId = "about") {
+  return absolutizeRelativeUrlsInHtml(renderSiteHeaderHtml(navPageId));
 }
 
 export function renderPortraitFooterHtml(
   navPageId: StyleOnePageId = "index",
   footerWow = false
 ) {
-  return renderSiteFooterHtml(navPageId, footerWow);
+  return absolutizeRelativeUrlsInHtml(renderSiteFooterHtml(navPageId, footerWow));
 }

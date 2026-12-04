@@ -6,6 +6,7 @@ import {
   timestamp,
   jsonb,
   uniqueIndex,
+  index,
   bigint,
 } from "drizzle-orm/pg-core";
 import { users } from "./auth";
@@ -45,23 +46,30 @@ export const telegramProcessedUpdates = pgTable(
   }
 );
 
-export const telegramLinkCodes = pgTable("telegram_link_codes", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id),
-  codeHash: text("code_hash").notNull(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  usedAt: timestamp("used_at", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const telegramLinkCodes = pgTable(
+  "telegram_link_codes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    codeHash: text("code_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    codeHashUnique: uniqueIndex("telegram_link_codes_code_hash").on(t.codeHash),
+    userIdx: index("telegram_link_codes_user_id_idx").on(t.userId),
+  })
+);
 
 export const channelPublishQueue = pgTable("channel_publish_queue", {
   id: uuid("id").defaultRandom().primaryKey(),
   platform: text("platform").notNull(),
   channelId: text("channel_id").notNull(),
   contentJson: jsonb("content_json").notNull().default({}),
-  status: text("status").notNull().default("pending_admin"),
+  status: text("status").notNull().default("pending"),
   approvedByUserId: uuid("approved_by_user_id"),
   send: boolean("send").notNull().default(false),
   log: text("log"),

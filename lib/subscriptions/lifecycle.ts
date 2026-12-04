@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { getDb } from "../../db/client";
+import { getDb, type PortraitDbTx } from "../../db/client";
 import { shopOrders, shopPlans, shopSubscriptions } from "../../db/schema";
 import { enqueueJob } from "../queue/internal-queue";
 import { isPgUniqueViolation } from "../db/pg-errors";
@@ -107,6 +107,9 @@ export async function upgradeSubscriptionPlanAfterPayment(input: {
   if (!plan[0]) {
     throw new OrderEngineError("invalid_plan", "plan not found", 400);
   }
+  if (plan[0].productId !== subs[0].productId) {
+    throw new OrderEngineError("invalid_plan", "target plan wrong product", 400);
+  }
   const [updated] = await db
     .update(shopSubscriptions)
     .set({ planId: input.targetPlanId })
@@ -115,10 +118,8 @@ export async function upgradeSubscriptionPlanAfterPayment(input: {
   return { subscription: updated, chargeAmount: plan[0].priceAmount };
 }
 
-export async function renewSubscriptionAfterPayment(subscriptionId: string) {
-  const db = getDb();
-  if (!db) throw new Error("DATABASE_URL not configured");
-  const rows = await db
+export async function renewSubscriptionInTx(tx: PortraitDbTx, subscriptionId: string) {
+  const rows = await tx
     .select()
     .from(shopSubscriptions)
     .where(eq(shopSubscriptions.id, subscriptionId))
@@ -127,7 +128,7 @@ export async function renewSubscriptionAfterPayment(subscriptionId: string) {
   if (!sub) throw new Error("not found");
   let durationDays = 30;
   if (sub.planId) {
-    const plan = await db
+    const plan = await tx
       .select()
       .from(shopPlans)
       .where(eq(shopPlans.id, sub.planId))
@@ -137,7 +138,7 @@ export async function renewSubscriptionAfterPayment(subscriptionId: string) {
   const now = new Date();
   const base = sub.endsAt > now && sub.status === "active" ? sub.endsAt : now;
   const ends = new Date(base.getTime() + durationDays * 86400000);
-  const [updated] = await db
+  const [updated] = await tx
     .update(shopSubscriptions)
     .set({
       startedAt: sub.status === "active" ? sub.startedAt : now,
@@ -147,4 +148,10 @@ export async function renewSubscriptionAfterPayment(subscriptionId: string) {
     .where(eq(shopSubscriptions.id, subscriptionId))
     .returning();
   return updated;
+}
+
+export async function renewSubscriptionAfterPayment(subscriptionId: string) {
+  const db = getDb();
+  if (!db) throw new Error("DATABASE_URL not configured");
+  return db.transaction((tx) => renewSubscriptionInTx(tx, subscriptionId));
 }

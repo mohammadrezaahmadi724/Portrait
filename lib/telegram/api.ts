@@ -8,6 +8,12 @@ const API_BASE = "https://api.telegram.org/bot";
 export async function telegramApiCall(method: string, body: Record<string, unknown>) {
   const sendEnabled = process.env.TELEGRAM_SEND_ENABLED === "true";
   if (!sendEnabled) {
+    if (method === "setWebhook") {
+      return {
+        ok: false,
+        error: "TELEGRAM_SEND_ENABLED is false — webhook not set",
+      };
+    }
     const db = getDb();
     if (db) {
       await db.insert(channelPublishQueue).values({
@@ -35,7 +41,10 @@ export async function telegramApiCall(method: string, body: Record<string, unkno
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const data = await res.json();
+  const data = (await res.json()) as { ok?: boolean };
+  if (data.ok === false) {
+    return data;
+  }
   return data;
 }
 

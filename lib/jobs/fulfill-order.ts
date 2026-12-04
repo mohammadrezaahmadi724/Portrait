@@ -5,19 +5,21 @@ import {
   shopFulfillments,
   shopOrderItems,
   shopOrders,
+  shopSubscriptionRenewals,
   shopUserEntitlements,
   templateActivationTokens,
 } from "../../db/schema";
 import { createFulfillmentForOrderItem } from "../fulfillment/dispatch";
 import {
   createSubscriptionForOrderItem,
-  renewSubscriptionAfterPayment,
+  renewSubscriptionInTx,
   upgradeSubscriptionPlanAfterPayment,
 } from "../subscriptions/lifecycle";
 import { applyWalletDelta } from "../wallet/ledger";
 import { isModuleEnabled } from "../modules/registry";
 import { isPgUniqueViolation } from "../db/pg-errors";
 import { encryptTemplateActivationPlain } from "../tokens/template-token-crypto";
+import { OrderEngineError } from "../store/order-errors";
 
 const manualProductTypes = ["sim_card", "gift_card", "virtual_number"];
 
@@ -31,6 +33,12 @@ export async function runPostOrderPaid(orderId: string) {
     .limit(1);
   const order = orders[0];
   if (!order?.userId) return { ok: false, message: "no user" };
+  if (order.status === "cancelled") {
+    return { ok: true, message: "skipped cancelled" };
+  }
+  if (order.status !== "paid" && order.status !== "fulfillment") {
+    return { ok: true, message: "skipped status" };
+  }
 
   const meta = order.metadata as { kind?: string };
   if (meta.kind === "wallet_topup") {
@@ -43,6 +51,9 @@ export async function runPostOrderPaid(orderId: string) {
         note: "شارژ کیف پول",
       });
     } catch (e) {
+      if (e instanceof OrderEngineError && e.code === "module_disabled") {
+        return { ok: false, message: "wallet_module_disabled" };
+      }
       return {
         ok: false,
         message: e instanceof Error ? e.message : "wallet topup failed",
@@ -51,7 +62,12 @@ export async function runPostOrderPaid(orderId: string) {
     await db
       .update(shopOrders)
       .set({ status: "completed", updatedAt: new Date() })
-      .where(eq(shopOrders.id, orderId));
+      .where(
+        and(
+          eq(shopOrders.id, orderId),
+          or(eq(shopOrders.status, "fulfillment"), eq(shopOrders.status, "paid"))
+        )
+      );
     return { ok: true, message: "wallet topped up" };
   }
 
@@ -82,7 +98,18 @@ export async function runPostOrderPaid(orderId: string) {
     }
 
     if (cfg.renewSubscriptionId) {
-      await renewSubscriptionAfterPayment(cfg.renewSubscriptionId);
+      await db.transaction(async (tx) => {
+        try {
+          await tx.insert(shopSubscriptionRenewals).values({
+            orderItemId: item.id,
+            subscriptionId: cfg.renewSubscriptionId!,
+          });
+        } catch (e) {
+          if (!isPgUniqueViolation(e)) throw e;
+          return;
+        }
+        await renewSubscriptionInTx(tx, cfg.renewSubscriptionId!);
+      });
     } else if (cfg.upgradeSubscriptionId && cfg.targetPlanId) {
       await upgradeSubscriptionPlanAfterPayment({
         subscriptionId: cfg.upgradeSubscriptionId,
@@ -130,7 +157,9 @@ export async function runPostOrderPaid(orderId: string) {
       await db
         .update(shopOrders)
         .set({ status: "completed", updatedAt: new Date() })
-        .where(eq(shopOrders.id, orderId));
+        .where(
+          and(eq(shopOrders.id, orderId), eq(shopOrders.status, "fulfillment"))
+        );
     }
   }
 

@@ -1,18 +1,20 @@
 import { redirect } from "next/navigation";
+import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { getPanelUser } from "../panel/auth-context";
 import { createOrderIdempotent } from "../store/order-engine";
 import { OrderEngineError } from "../store/order-errors";
 import { payOrderWithWalletAndMark } from "../wallet/pay-order";
 import { recordPaymentInit } from "../payments/service";
-import { zarinpalGateway } from "../payments/zarinpal-adapter";
+import { zarinpalGateway, zarinpalStartPayUrl } from "../payments/zarinpal-adapter";
 import { getSiteUrl } from "../site-url";
 import { isModuleEnabled } from "../modules/registry";
+import { getDb } from "../../db/client";
+import { shopOrders, shopPayments } from "../../db/schema";
+import { ZARINPAL_MIN_AMOUNT_RIAL } from "../money/decimal-rial";
 import {
   assertTopupAmount,
   createWalletTopupOrderIdempotent,
 } from "../wallet/topup-order";
-import { eq } from "drizzle-orm";
-import { getDb } from "../../db/client";
 import { shopPlans } from "../../db/schema";
 import { resolveOrderLine } from "../store/pricing-resolve";
 
@@ -122,12 +124,29 @@ function requireNonce(nonce?: string) {
   return n;
 }
 
-async function payOrRedirect(
+export async function payOrRedirect(
   userId: string,
   orderId: string,
   amount: bigint,
   paymentMethod: "zarinpal" | "wallet"
 ) {
+  const db = getDb();
+  if (!db) throw new OrderEngineError("no_database", "no db", 503);
+  const orderRows = await db
+    .select()
+    .from(shopOrders)
+    .where(eq(shopOrders.id, orderId))
+    .limit(1);
+  const order = orderRows[0];
+  if (!order) {
+    throw new OrderEngineError("order_not_found", "order not found", 404);
+  }
+  if (order.userId && order.userId !== userId) {
+    throw new OrderEngineError("forbidden", "order not owned", 403);
+  }
+  if (order.status !== "pending_payment") {
+    redirect(`/portrait-shop/payment-result?orderId=${orderId}`);
+  }
   if (paymentMethod === "wallet") {
     await payOrderWithWalletAndMark(orderId, userId);
     redirect(`/portrait-shop/payment-result?orderId=${orderId}`);
@@ -135,6 +154,33 @@ async function payOrRedirect(
   if (!(await isModuleEnabled("payments"))) {
     throw new OrderEngineError("module_disabled", "payments disabled", 403);
   }
+  if (amount < ZARINPAL_MIN_AMOUNT_RIAL) {
+    throw new OrderEngineError(
+      "invalid_price",
+      "amount below Zarinpal minimum (10000 Rial per Zarinpal docs)",
+      400
+    );
+  }
+  const live = await db
+    .select()
+    .from(shopPayments)
+    .where(
+      and(
+        eq(shopPayments.orderId, orderId),
+        eq(shopPayments.status, "initiated"),
+        isNotNull(shopPayments.authority)
+      )
+    )
+    .orderBy(desc(shopPayments.createdAt))
+    .limit(1);
+  if (live[0]?.authority) {
+    redirect(zarinpalStartPayUrl(live[0].authority));
+  }
+  const counted = await db
+    .select({ c: sql<number>`count(*)::int` })
+    .from(shopPayments)
+    .where(eq(shopPayments.orderId, orderId));
+  const attemptNo = Number(counted[0]?.c ?? 0) + 1;
   const callbackUrl = `${getSiteUrl()}/api/payments/callback/zarinpal`;
   const init = await zarinpalGateway.initiate({
     orderId,
@@ -152,7 +198,7 @@ async function payOrRedirect(
     gateway: "zarinpal",
     amount,
     authority: init.authority,
-    idempotencyKey: `zp-${orderId}`,
+    idempotencyKey: `zp-${orderId}-${attemptNo}`,
   });
   redirect(init.redirectUrl);
 }

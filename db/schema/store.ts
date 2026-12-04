@@ -65,6 +65,7 @@ export const shopPlans = pgTable("shop_plans", {
   durationDays: integer("duration_days"),
   accountDeliveryType: text("account_delivery_type").notNull().default("prebuilt"),
   priceAmount: bigint("price_amount", { mode: "bigint" }).notNull().default(sql`0`),
+  priceUsdAmount: numeric("price_usd_amount", { precision: 18, scale: 4 }),
   currency: text("currency").notNull().default("IRR"),
   sortOrder: integer("sort_order").notNull().default(0),
   enabled: boolean("enabled").notNull().default(true),

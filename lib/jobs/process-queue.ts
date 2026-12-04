@@ -23,6 +23,7 @@ import {
 } from "./cancel-stale-orders";
 import { RATE_LIMIT_CLEANUP_JOB, runRateLimitCleanup } from "./rate-limit-cleanup";
 import { TELEGRAM_UPDATE_JOB } from "../telegram/queue";
+import { TELEGRAM_UPDATES_CLEANUP } from "./ensure-recurring";
 
 const JOB_MODULES: Record<string, string> = {
   daily_user_staff_report: "reports",
@@ -85,6 +86,11 @@ export async function processQueueBatch(workerId: string, limit = 5) {
           String((job.payload as { orderId?: string }).orderId ?? "")
         );
         if (!out.ok) {
+          if (out.message === "wallet_module_disabled") {
+            await requeueJobModuleDisabled(job.id);
+            results.push({ id: job.id, jobType: job.jobType, ok: false });
+            continue;
+          }
           await failJob(job.id, out.message);
           results.push({ id: job.id, jobType: job.jobType, ok: false });
           continue;
@@ -113,6 +119,11 @@ export async function processQueueBatch(workerId: string, limit = 5) {
       } else if (job.jobType === TELEGRAM_UPDATE_JOB) {
         const { processTelegramUpdateJob } = await import("../telegram/process-update");
         await processTelegramUpdateJob(job.payload as { update?: unknown });
+      } else if (job.jobType === TELEGRAM_UPDATES_CLEANUP) {
+        const { runTelegramProcessedUpdatesCleanup } = await import(
+          "../telegram/processed-cleanup"
+        );
+        await runTelegramProcessedUpdatesCleanup();
       }
       await completeJob(job.id);
       results.push({ id: job.id, jobType: job.jobType, ok: true });

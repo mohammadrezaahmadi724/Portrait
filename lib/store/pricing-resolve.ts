@@ -1,7 +1,8 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, lte } from "drizzle-orm";
 import { shopPlans, shopProducts, usdExchangeRates } from "../../db/schema";
 import type { PortraitDbTx } from "../../db/client";
 import { OrderEngineError } from "./order-errors";
+import { usdToIrrRounded } from "../money/decimal-rial";
 
 export type ResolvedLine = {
   productId: string;
@@ -11,6 +12,25 @@ export type ResolvedLine = {
   lineTotalIrr: bigint;
   config: Record<string, unknown>;
 };
+
+async function latestFxRateIrr(tx: PortraitDbTx) {
+  const now = new Date();
+  const rateRows = await tx
+    .select()
+    .from(usdExchangeRates)
+    .where(lte(usdExchangeRates.effectiveAt, now))
+    .orderBy(desc(usdExchangeRates.effectiveAt))
+    .limit(1);
+  return rateRows[0] ?? null;
+}
+
+function planUsdString(plan: typeof shopPlans.$inferSelect): string | null {
+  if (plan.priceUsdAmount != null && String(plan.priceUsdAmount).trim() !== "") {
+    return String(plan.priceUsdAmount);
+  }
+  if (plan.currency !== "USD") return null;
+  return String(plan.priceAmount);
+}
 
 export async function resolveOrderLine(
   tx: PortraitDbTx,
@@ -51,17 +71,15 @@ export async function resolveOrderLine(
   const pricingCurrency = plan?.currency ?? product.currency;
   if (plan) {
     if (plan.currency === "USD") {
-      const rateRows = await tx
-        .select()
-        .from(usdExchangeRates)
-        .orderBy(desc(usdExchangeRates.effectiveAt))
-        .limit(1);
-      const rate = rateRows[0];
+      const rate = await latestFxRateIrr(tx);
       if (!rate) {
         throw new OrderEngineError("no_fx_rate", "usd rate missing", 503);
       }
-      const usd = Number(plan.priceAmount);
-      unitIrr = BigInt(Math.round(usd * Number(rate.rateIrrPerUsd)));
+      const usd = planUsdString(plan);
+      if (!usd) {
+        throw new OrderEngineError("invalid_price", "usd plan price missing", 503);
+      }
+      unitIrr = usdToIrrRounded(usd, String(rate.rateIrrPerUsd));
       fx.pricingCurrency = "USD";
       fx.pricingUsdAmount = usd;
       fx.pricingFxRateIrrPerUsd = rate.rateIrrPerUsd;
@@ -70,26 +88,24 @@ export async function resolveOrderLine(
       fx.pricingCurrency = "IRR";
     }
   } else if (product.currency === "USD") {
-    const rateRows = await tx
-      .select()
-      .from(usdExchangeRates)
-      .orderBy(desc(usdExchangeRates.effectiveAt))
-      .limit(1);
-    const rate = rateRows[0];
+    const rate = await latestFxRateIrr(tx);
     if (!rate) {
       throw new OrderEngineError("no_fx_rate", "usd rate missing", 503);
     }
     if (product.priceUsdStored == null) {
       throw new OrderEngineError("invalid_price", "usd product price missing", 503);
     }
-    const usd = Number(product.priceUsdStored);
-    unitIrr = BigInt(Math.round(usd * Number(rate.rateIrrPerUsd)));
+    const usd = String(product.priceUsdStored);
+    unitIrr = usdToIrrRounded(usd, String(rate.rateIrrPerUsd));
     fx.pricingCurrency = "USD";
     fx.pricingUsdAmount = usd;
     fx.pricingFxRateIrrPerUsd = rate.rateIrrPerUsd;
   } else {
     unitIrr = product.priceAmount;
     fx.pricingCurrency = pricingCurrency;
+  }
+  if (unitIrr <= BigInt(0)) {
+    throw new OrderEngineError("invalid_price", "price must be positive", 400);
   }
   const lineTotal = unitIrr * BigInt(qty);
   return {

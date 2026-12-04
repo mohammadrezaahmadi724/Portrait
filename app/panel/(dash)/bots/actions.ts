@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "../../../../db/client";
 import { channelPublishQueue } from "../../../../db/schema";
@@ -19,15 +19,19 @@ export async function approveChannelPublish(formData: FormData) {
   const db = getDb();
   if (!db) throw new Error("DATABASE_URL not configured");
   const id = String(formData.get("id"));
-  await db
+  const [row] = await db
     .update(channelPublishQueue)
     .set({
       status: "approved",
       approvedByUserId: admin.id,
-      send: false,
-      log: "نیازمند بررسی — send:false",
+      send: true,
+      log: "approved by admin",
     })
-    .where(eq(channelPublishQueue.id, id));
+    .where(
+      and(eq(channelPublishQueue.id, id), eq(channelPublishQueue.status, "pending"))
+    )
+    .returning();
+  if (!row) throw new Error("not pending");
   await enqueueJob(CHANNEL_PUBLISH_JOB, { queueId: id });
   revalidatePath("/panel/bots");
 }

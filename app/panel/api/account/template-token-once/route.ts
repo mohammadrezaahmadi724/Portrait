@@ -1,50 +1,77 @@
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "../../../../../db/client";
 import { shopOrderItems, shopOrders, templateActivationTokens } from "../../../../../db/schema";
 import { getPanelUser } from "../../../../../lib/panel/auth-context";
 import { decryptTemplateActivationCiphertext } from "../../../../../lib/tokens/template-token-crypto";
+import { isModuleEnabled } from "../../../../../lib/modules/registry";
 
-export async function GET(request: Request) {
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const HOST_RE =
+  /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
+
+export async function POST(request: Request) {
+  if (!(await isModuleEnabled("template_activation_token"))) {
+    return NextResponse.json({ error: "module disabled" }, { status: 403 });
+  }
   const user = await getPanelUser();
   if (!user || user.role !== "customer") {
     return new NextResponse("Forbidden", { status: 403 });
   }
-  const tokenId = new URL(request.url).searchParams.get("id");
-  if (!tokenId) {
-    return NextResponse.json({ error: "missing id" }, { status: 400 });
+  const body = (await request.json().catch(() => null)) as {
+    id?: string;
+    domain?: string;
+  } | null;
+  const tokenId = body?.id?.trim();
+  if (!tokenId || !UUID_RE.test(tokenId)) {
+    return NextResponse.json({ error: "invalid id" }, { status: 400 });
+  }
+  const domain = body?.domain?.trim().toLowerCase();
+  if (domain && !HOST_RE.test(domain)) {
+    return NextResponse.json({ error: "invalid domain" }, { status: 400 });
   }
   const db = getDb();
   if (!db) {
     return NextResponse.json({ error: "no db" }, { status: 503 });
   }
-  const rows = await db
-    .select({ tok: templateActivationTokens, order: shopOrders })
-    .from(templateActivationTokens)
-    .innerJoin(shopOrderItems, eq(shopOrderItems.id, templateActivationTokens.orderItemId))
-    .innerJoin(shopOrders, eq(shopOrders.id, shopOrderItems.orderId))
-    .where(
-      and(
-        eq(templateActivationTokens.id, tokenId),
-        eq(shopOrders.userId, user.id),
-        isNotNull(templateActivationTokens.tokenCiphertext),
-        isNull(templateActivationTokens.plainShownAt)
-      )
+  const claimed = await db.execute(sql`
+    WITH picked AS (
+      SELECT t.id, t.token_ciphertext, t.domain
+      FROM template_activation_tokens t
+      INNER JOIN shop_order_items oi ON oi.id = t.order_item_id
+      INNER JOIN shop_orders o ON o.id = oi.order_id
+      WHERE t.id = ${tokenId}
+        AND o.user_id = ${user.id}
+        AND t.token_ciphertext IS NOT NULL
+        AND t.plain_shown_at IS NULL
+      FOR UPDATE OF t
     )
-    .limit(1);
-  const row = rows[0];
-  if (!row?.tok.tokenCiphertext) {
-    return NextResponse.json({ token: null });
+    UPDATE template_activation_tokens t
+    SET plain_shown_at = now(), token_ciphertext = NULL
+    FROM picked p
+    WHERE t.id = p.id
+    RETURNING p.token_ciphertext, p.domain
+  `);
+  const row = (claimed as unknown as { token_ciphertext: string; domain: string }[])[0];
+  if (!row?.token_ciphertext) {
+    return NextResponse.json(
+      { token: null },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  }
+  if (domain && row.domain && domain !== row.domain.toLowerCase()) {
+    return NextResponse.json({ error: "domain mismatch" }, { status: 400 });
   }
   let plain: string;
   try {
-    plain = decryptTemplateActivationCiphertext(row.tok.tokenCiphertext);
+    plain = decryptTemplateActivationCiphertext(row.token_ciphertext);
   } catch {
     return NextResponse.json({ error: "decrypt failed" }, { status: 503 });
   }
-  await db
-    .update(templateActivationTokens)
-    .set({ plainShownAt: new Date(), tokenCiphertext: null })
-    .where(eq(templateActivationTokens.id, tokenId));
-  return NextResponse.json({ token: plain });
+  return NextResponse.json(
+    { token: plain },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }

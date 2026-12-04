@@ -80,6 +80,9 @@ export async function createOrderIdempotent(input: {
     idempotencyKey: input.idempotencyKey,
   });
   if (existingIdem) {
+    if (input.userId && existingIdem.userId && existingIdem.userId !== input.userId) {
+      throw new OrderEngineError("forbidden", "idempotency key belongs to another user", 409);
+    }
     return { order: existingIdem, created: false };
   }
 
@@ -95,6 +98,9 @@ export async function createOrderIdempotent(input: {
       )
       .limit(1);
     if (dup[0]) {
+      if (input.userId && dup[0].userId && dup[0].userId !== input.userId) {
+        throw new OrderEngineError("forbidden", "partner order belongs to another user", 409);
+      }
       return { order: dup[0], created: false };
     }
   }
@@ -131,6 +137,10 @@ export async function createOrderIdempotent(input: {
         if (r.config.pricingFxRateIrrPerUsd != null && !fxRate) {
           fxRate = String(r.config.pricingFxRateIrrPerUsd);
         }
+      }
+
+      if (total <= BigInt(0)) {
+        throw new OrderEngineError("invalid_price", "order total must be positive", 400);
       }
 
       for (const r of resolved) {

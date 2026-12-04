@@ -2,20 +2,21 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "../../db/client";
 import { shopOrders, shopPayments } from "../../db/schema";
 import { finalizeVerifiedPaymentInTx } from "../payments/service";
-import { enqueueJob } from "../queue/internal-queue";
+import { reconcilePendingZarinpalPayments } from "../payments/payment-reconcile-verify";
 
 export const PAYMENT_RECONCILE_JOB = "payment_reconcile";
 
 export async function runPaymentReconcile() {
   const db = getDb();
   if (!db) return { ok: false, message: "no db" };
+  const verifyOut = await reconcilePendingZarinpalPayments(50);
   const rows = await db
     .select({ payment: shopPayments, order: shopOrders })
     .from(shopPayments)
     .innerJoin(shopOrders, eq(shopOrders.id, shopPayments.orderId))
     .where(eq(shopPayments.status, "verified"))
     .limit(50);
-  let fixed = 0;
+  let fixed = verifyOut.fixed ?? 0;
   for (const row of rows) {
     if (
       row.order.status === "paid" ||
@@ -36,9 +37,8 @@ export async function runPaymentReconcile() {
       if (out?.ok) fixed += 1;
     });
   }
-  return { ok: true, message: `reconciled ${fixed}` };
-}
-
-export async function enqueuePaymentReconcileJob() {
-  await enqueueJob(PAYMENT_RECONCILE_JOB, {});
+  return {
+    ok: true,
+    message: `${verifyOut.message}; reconciled_finalize=${fixed}`,
+  };
 }

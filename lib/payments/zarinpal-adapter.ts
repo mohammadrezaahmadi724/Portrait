@@ -3,8 +3,8 @@ import type {
   PaymentInitInput,
   PaymentInitResult,
   PaymentVerifyInput,
-  PaymentVerifyResult,
 } from "./gateway";
+import { classifyZarinpalVerifyCode } from "./zarinpal-verify-codes";
 
 const ZARINPAL_API = {
   production: "https://api.zarinpal.com/pg/v4/payment",
@@ -23,6 +23,63 @@ function creds() {
     return null;
   }
   return { merchantId, sandbox };
+}
+
+export type ZarinpalVerifyOutcome =
+  | { ok: true; refId: string; code: number }
+  | { ok: false; failed: true; code?: number; error: string }
+  | { ok: false; failed: false; code?: number; error: string; retry: true };
+
+export async function zarinpalVerifyDetailed(
+  input: PaymentVerifyInput
+): Promise<ZarinpalVerifyOutcome> {
+  const c = creds();
+  if (!c) {
+    return { ok: false, failed: true, error: "ZARINPAL_MERCHANT_ID not set" };
+  }
+  const base = c.sandbox ? ZARINPAL_API.sandbox : ZARINPAL_API.production;
+  let res: Response;
+  try {
+    res = await fetch(`${base}/verify.json`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        merchant_id: c.merchantId,
+        authority: input.authority,
+        amount: Math.round(Number(input.amount)),
+        currency: "IRR",
+      }),
+      signal: AbortSignal.timeout(25_000),
+    });
+  } catch (e) {
+    return {
+      ok: false,
+      failed: false,
+      retry: true,
+      error: e instanceof Error ? e.message : "network error",
+    };
+  }
+  if (res.status >= 500) {
+    return { ok: false, failed: false, retry: true, error: `http ${res.status}` };
+  }
+  const data = await res.json();
+  const code = Number(data?.data?.code ?? data?.errors?.code);
+  const kind = classifyZarinpalVerifyCode(code);
+  if (kind === "success") {
+    return { ok: true, refId: String(data.data.ref_id ?? ""), code };
+  }
+  const errMsg =
+    data?.errors?.message ?? data?.data?.message ?? "zarinpal verify failed";
+  if (kind === "failed") {
+    return { ok: false, failed: true, code, error: errMsg };
+  }
+  return { ok: false, failed: false, retry: true, code, error: errMsg };
+}
+
+export function zarinpalStartPayUrl(authority: string): string {
+  const sandbox = process.env.ZARINPAL_SANDBOX === "true";
+  const startBase = sandbox ? ZARINPAL_START.sandbox : ZARINPAL_START.production;
+  return `${startBase}/${authority}`;
 }
 
 export const zarinpalGateway: PaymentGatewayAdapter = {
@@ -63,30 +120,13 @@ export const zarinpalGateway: PaymentGatewayAdapter = {
     };
   },
 
-  async verify(input: PaymentVerifyInput): Promise<PaymentVerifyResult> {
-    const c = creds();
-    if (!c) {
-      return { ok: false, error: "ZARINPAL_MERCHANT_ID not set" };
+  async verify(input: PaymentVerifyInput) {
+    const out = await zarinpalVerifyDetailed(input);
+    if (out.ok) {
+      return { ok: true as const, refId: out.refId };
     }
-    const base = c.sandbox ? ZARINPAL_API.sandbox : ZARINPAL_API.production;
-    const res = await fetch(`${base}/verify.json`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({
-        merchant_id: c.merchantId,
-        authority: input.authority,
-        amount: Math.round(Number(input.amount)),
-        currency: "IRR",
-      }),
-    });
-    const data = await res.json();
-    const code = data?.data?.code;
-    if (code === 100 || code === 101) {
-      return { ok: true, refId: String(data.data.ref_id ?? "") };
-    }
-    return {
-      ok: false,
-      error: data?.errors?.message ?? data?.data?.message ?? "zarinpal verify failed",
-    };
+    const err =
+      out.ok === false ? out.error : "zarinpal verify failed";
+    return { ok: false as const, error: err };
   },
 };

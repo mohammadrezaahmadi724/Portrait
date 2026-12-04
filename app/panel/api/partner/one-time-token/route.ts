@@ -11,11 +11,18 @@ export async function GET() {
   }
   const jar = await cookies();
   const token = jar.get(ONE_TIME_COOKIE)?.value ?? null;
+  const cookiePath = "/panel/api/partner/one-time-token";
   if (token) {
-    jar.delete(ONE_TIME_COOKIE);
+    jar.set(ONE_TIME_COOKIE, "", { path: cookiePath, maxAge: 0 });
   }
   if (!token) {
-    return NextResponse.json({ token: null });
+    return NextResponse.json(
+      { token: null },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   }
-  return NextResponse.json({ token });
+  return NextResponse.json(
+    { token },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }

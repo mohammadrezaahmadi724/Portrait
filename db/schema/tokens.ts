@@ -5,6 +5,7 @@ import {
   boolean,
   timestamp,
   jsonb,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 import { shopOrderItems } from "./commerce";
@@ -22,19 +23,27 @@ export const userApiTokenRequests = pgTable("user_api_token_requests", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const templateActivationTokens = pgTable("template_activation_tokens", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  orderItemId: uuid("order_item_id")
-    .notNull()
-    .references(() => shopOrderItems.id),
-  templateProductId: uuid("template_product_id").notNull(),
-  domain: text("domain").notNull(),
-  tokenHash: text("token_hash").notNull(),
-  tokenCiphertext: text("token_ciphertext"),
-  plainShownAt: timestamp("plain_shown_at", { withTimezone: true }),
-  active: boolean("active").notNull().default(true),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const templateActivationTokens = pgTable(
+  "template_activation_tokens",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    orderItemId: uuid("order_item_id")
+      .notNull()
+      .references(() => shopOrderItems.id),
+    templateProductId: uuid("template_product_id").notNull(),
+    domain: text("domain").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    tokenCiphertext: text("token_ciphertext"),
+    plainShownAt: timestamp("plain_shown_at", { withTimezone: true }),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    orderItemUnique: uniqueIndex("template_activation_tokens_order_item_id").on(
+      t.orderItemId
+    ),
+  })
+);
 
 export const spotplayerLicenses = pgTable("spotplayer_licenses", {
   id: uuid("id").defaultRandom().primaryKey(),

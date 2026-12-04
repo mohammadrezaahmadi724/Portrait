@@ -37,7 +37,7 @@ export async function approveTokenRequest(formData: FormData) {
     jar.set(ONE_TIME_COOKIE, result.plainToken, {
       httpOnly: true,
       sameSite: "lax",
-      path: "/panel/partner",
+      path: "/panel/api/partner/one-time-token",
       maxAge: 60,
     });
   }

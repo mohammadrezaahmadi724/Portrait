@@ -29,6 +29,9 @@ export async function assertUserMayPurchaseProduct(
     if (!subs[0]) {
       throw new OrderEngineError("forbidden", "subscription not owned", 403);
     }
+    if (subs[0].productId !== productId) {
+      throw new OrderEngineError("invalid", "renew product mismatch", 400);
+    }
   }
 
   if (config?.upgradeSubscriptionId) {
@@ -51,6 +54,15 @@ export async function assertUserMayPurchaseProduct(
     }
     if (!config.targetPlanId) {
       throw new OrderEngineError("invalid", "targetPlanId required", 400);
+    }
+    const { shopPlans } = await import("../../db/schema");
+    const plans = await db
+      .select()
+      .from(shopPlans)
+      .where(eq(shopPlans.id, String(config.targetPlanId)))
+      .limit(1);
+    if (!plans[0] || plans[0].productId !== subs[0].productId) {
+      throw new OrderEngineError("invalid_plan", "upgrade plan wrong product", 400);
     }
   }
 

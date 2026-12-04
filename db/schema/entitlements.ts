@@ -46,8 +46,9 @@ export const shopUserEntitlements = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
-    sourceItemUnique: uniqueIndex("shop_user_entitlements_source_order_item").on(
-      t.sourceOrderItemId
+    sourceDefUnique: uniqueIndex("shop_user_entitlements_source_def").on(
+      t.sourceOrderItemId,
+      t.definitionId
     ),
   })
 );

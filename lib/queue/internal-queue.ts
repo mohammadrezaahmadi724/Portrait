@@ -27,6 +27,7 @@ function mapClaimedQueueRow(raw: Record<string, unknown>): ClaimedJobRow {
     lockedBy: (raw.locked_by ?? raw.lockedBy ?? null) as string | null,
     runAfter: parseDate(raw.run_after ?? raw.runAfter) ?? new Date(),
     lastError: (raw.last_error ?? raw.lastError ?? null) as string | null,
+    dedupeKey: (raw.dedupe_key ?? raw.dedupeKey ?? null) as string | null,
     createdAt: parseDate(raw.created_at ?? raw.createdAt) ?? new Date(),
     updatedAt: parseDate(raw.updated_at ?? raw.updatedAt) ?? new Date(),
   };
@@ -35,7 +36,8 @@ function mapClaimedQueueRow(raw: Record<string, unknown>): ClaimedJobRow {
 export async function enqueueJob(
   jobType: string,
   payload: Record<string, unknown> = {},
-  runAfter = new Date()
+  runAfter = new Date(),
+  dedupeKey?: string
 ): Promise<string | null> {
   const db = getDb();
   if (!db) {
@@ -45,9 +47,13 @@ export async function enqueueJob(
     .insert(internalQueueJobs)
     .values({
       jobType,
+      dedupeKey,
       payload,
       runAfter,
       status: "pending",
+    })
+    .onConflictDoNothing({
+      target: [internalQueueJobs.jobType, internalQueueJobs.dedupeKey],
     })
     .returning({ id: internalQueueJobs.id });
   return rows[0]?.id ?? null;

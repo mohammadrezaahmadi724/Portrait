@@ -1,14 +1,24 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { getDb, type PortraitDbTx } from "../../db/client";
 import {
   channelPublishQueue,
   shopOrders,
   shopPayments,
-  internalQueueJobs,
 } from "../../db/schema";
 import { isModuleEnabled } from "../modules/registry";
-import { zarinpalGateway } from "./zarinpal-adapter";
-import { POST_ORDER_PAID_JOB } from "../jobs/post-payment";
+import { zarinpalVerifyDetailed } from "./zarinpal-adapter";
+import type {
+  FinalizePaymentResult,
+  ZarinpalCallbackResult,
+} from "./types";
+import { enqueuePostOrderPaidInTx } from "./post-order-enqueue";
+
+function openZarinpalPaymentStatus() {
+  return or(
+    eq(shopPayments.status, "initiated"),
+    eq(shopPayments.status, "verify_pending")
+  );
+}
 
 export async function recordPaymentInit(input: {
   orderId: string;
@@ -51,15 +61,6 @@ export async function recordPaymentInit(input: {
   return row;
 }
 
-async function enqueuePostOrderPaidInTx(tx: PortraitDbTx, orderId: string) {
-  await tx.insert(internalQueueJobs).values({
-    jobType: POST_ORDER_PAID_JOB,
-    payload: { orderId },
-    status: "pending",
-    runAfter: new Date(),
-  });
-}
-
 async function markOrderPaidInTx(tx: PortraitDbTx, orderId: string) {
   const [updated] = await tx
     .update(shopOrders)
@@ -71,75 +72,85 @@ async function markOrderPaidInTx(tx: PortraitDbTx, orderId: string) {
   return updated ?? null;
 }
 
+async function refundRequiredForCancelledOrder(
+  tx: PortraitDbTx,
+  paymentId: string,
+  orderId: string
+) {
+  await tx
+    .update(shopPayments)
+    .set({
+      status: "refund_required",
+      rawCallback: { reconcile: "order_cancelled" },
+    })
+    .where(eq(shopPayments.id, paymentId));
+  await tx.insert(channelPublishQueue).values({
+    platform: "admin_outbox",
+    channelId: "payment_reconcile",
+    contentJson: {
+      kind: "payment_after_cancel",
+      orderId,
+      paymentId,
+    },
+    status: "pending",
+    send: false,
+    log: "نیازمند بررسی — پرداخت پس از لغو سفارش",
+  });
+}
+
 export async function finalizeVerifiedPaymentInTx(
   tx: PortraitDbTx,
   payment: typeof shopPayments.$inferSelect
-) {
-  if (payment.status === "verified") {
-    const orderRows = await tx
-      .select()
-      .from(shopOrders)
-      .where(eq(shopOrders.id, payment.orderId))
-      .limit(1);
-    const order = orderRows[0];
-    if (!order) {
-      return { ok: false as const, status: 404, error: "order not found" };
-    }
-    if (order.status === "pending_payment") {
-      await markOrderPaidInTx(tx, payment.orderId);
-      await enqueuePostOrderPaidInTx(tx, payment.orderId);
-    } else if (
-      order.status === "paid" ||
-      order.status === "fulfillment" ||
-      order.status === "completed"
-    ) {
-      await enqueuePostOrderPaidInTx(tx, payment.orderId);
-    } else if (order.status === "cancelled") {
-      await tx
-        .update(shopPayments)
-        .set({
-          status: "refund_required",
-          rawCallback: { reconcile: "order_cancelled" },
-        })
-        .where(eq(shopPayments.id, payment.id));
-      await tx.insert(channelPublishQueue).values({
-        platform: "admin_outbox",
-        channelId: "payment_reconcile",
-        contentJson: {
-          kind: "payment_after_cancel",
-          orderId: payment.orderId,
-          paymentId: payment.id,
-        },
-        send: false,
-        log: "نیازمند بررسی — پرداخت پس از لغو سفارش",
-      });
-      return { ok: false as const, status: 409, error: "order cancelled" };
-    }
-    return {
-      ok: true as const,
-      duplicate: true,
-      orderId: payment.orderId,
-    };
+): Promise<FinalizePaymentResult> {
+  if (payment.status !== "verified") {
+    return null;
   }
-  return null;
+  const orderRows = await tx
+    .select()
+    .from(shopOrders)
+    .where(eq(shopOrders.id, payment.orderId))
+    .limit(1);
+  const order = orderRows[0];
+  if (!order) {
+    return { ok: false, status: 404, error: "order not found" };
+  }
+  if (order.status === "pending_payment") {
+    const paid = await markOrderPaidInTx(tx, payment.orderId);
+    if (paid) {
+      await enqueuePostOrderPaidInTx(tx, payment.orderId);
+    }
+    return { ok: true, duplicate: !paid, orderId: payment.orderId };
+  }
+  if (
+    order.status === "paid" ||
+    order.status === "fulfillment" ||
+    order.status === "completed"
+  ) {
+    return { ok: true, duplicate: true, orderId: payment.orderId };
+  }
+  if (order.status === "cancelled") {
+    await refundRequiredForCancelledOrder(tx, payment.id, payment.orderId);
+    return { ok: false, status: 409, error: "order cancelled" };
+  }
+  return { ok: false, status: 409, error: "order not payable" };
 }
 
 export async function handleZarinpalCallback(input: {
   authority: string;
   statusParam?: string;
-}) {
+}): Promise<ZarinpalCallbackResult> {
   if (!(await isModuleEnabled("payments"))) {
-    return { ok: false, error: "module disabled", status: 403 };
+    return { ok: false, status: 403, error: "module disabled" };
   }
   const db = getDb();
-  if (!db) return { ok: false, error: "no db", status: 503 };
+  if (!db) return { ok: false, status: 503, error: "no db" };
   const payments = await db
     .select()
     .from(shopPayments)
     .where(eq(shopPayments.authority, input.authority))
     .limit(1);
   const payment = payments[0];
-  if (!payment) return { ok: false, error: "payment not found", status: 404 };
+  if (!payment) return { ok: false, status: 404, error: "payment not found" };
 
   const orderRows = await db
     .select()
@@ -148,26 +159,26 @@ export async function handleZarinpalCallback(input: {
     .limit(1);
   const order = orderRows[0];
   if (!order || payment.amount !== order.totalAmount) {
-    return { ok: false, error: "amount mismatch", status: 400 };
+    return { ok: false, status: 400, error: "amount mismatch" };
   }
 
   if (payment.status === "verified") {
     const out = await db.transaction(async (tx) => {
-      const again = await tx
+      const rows = await tx
         .select()
         .from(shopPayments)
         .where(eq(shopPayments.id, payment.id))
         .limit(1);
-      const p = again[0]!;
-      const finalized = await finalizeVerifiedPaymentInTx(tx, p);
-      if (finalized) return finalized;
-      return {
-        ok: true as const,
-        duplicate: true,
-        orderId: payment.orderId,
-      };
+      const p = rows[0]!;
+      return finalizeVerifiedPaymentInTx(tx, p);
     });
-    return out;
+    if (out && out.ok) {
+      return { ok: true, orderId: out.orderId, duplicate: out.duplicate, refId: payment.refId ?? undefined };
+    }
+    if (out && out.ok === false) {
+      return { ok: false, status: out.status, error: out.error };
+    }
+    return { ok: true, orderId: payment.orderId, duplicate: true };
   }
 
   if (input.statusParam === "NOK") {
@@ -175,44 +186,67 @@ export async function handleZarinpalCallback(input: {
       .update(shopPayments)
       .set({ status: "failed", rawCallback: { status: input.statusParam } })
       .where(
-        and(eq(shopPayments.id, payment.id), eq(shopPayments.status, "initiated"))
-      );
-    return { ok: false, error: "cancelled", status: 400 };
-  }
-
-  const verify = await zarinpalGateway.verify({
-    authority: input.authority,
-    amount: payment.amount,
-  });
-  if (!verify.ok) {
-    const verifyError = "error" in verify ? verify.error : "verify failed";
-    await db
-      .update(shopPayments)
-      .set({ status: "failed", rawCallback: { error: verifyError } })
-      .where(
         and(
           eq(shopPayments.id, payment.id),
           eq(shopPayments.status, "initiated")
         )
       );
-    return { ok: false, error: verifyError, status: 400 };
+    return { ok: false, status: 400, error: "cancelled" };
   }
+
+  const verify = await zarinpalVerifyDetailed({
+    authority: input.authority,
+    amount: payment.amount,
+  });
+
+  if (verify.ok === false && "retry" in verify && verify.retry) {
+    await db
+      .update(shopPayments)
+      .set({
+        status: "verify_pending",
+        lastError: verify.error,
+        rawCallback: { code: verify.code, pending: true },
+      })
+      .where(and(eq(shopPayments.id, payment.id), openZarinpalPaymentStatus()));
+    return {
+      ok: false,
+      status: 503,
+      error: "verify_pending",
+      errorCode: "retry",
+    };
+  }
+
+  if (verify.ok === false) {
+    await db
+      .update(shopPayments)
+      .set({
+        status: "failed",
+        lastError: verify.error,
+        rawCallback: { code: verify.code, failed: true },
+      })
+      .where(and(eq(shopPayments.id, payment.id), openZarinpalPaymentStatus()));
+    return {
+      ok: false,
+      status: 400,
+      error: verify.error,
+      errorCode: verify.code != null ? String(verify.code) : undefined,
+    };
+  }
+
+  const verifiedRef = verify.refId;
+  const verifiedCode = verify.code;
 
   const result = await db.transaction(async (tx) => {
     const [verified] = await tx
       .update(shopPayments)
       .set({
         status: "verified",
-        refId: verify.refId,
+        refId: verifiedRef,
         verifiedAt: new Date(),
-        rawCallback: { refId: verify.refId },
+        lastError: null,
+        rawCallback: { refId: verifiedRef, code: verifiedCode },
       })
-      .where(
-        and(
-          eq(shopPayments.id, payment.id),
-          eq(shopPayments.status, "initiated")
-        )
-      )
+      .where(and(eq(shopPayments.id, payment.id), openZarinpalPaymentStatus()))
       .returning();
     if (!verified) {
       const current = await tx
@@ -222,29 +256,49 @@ export async function handleZarinpalCallback(input: {
         .limit(1);
       const p = current[0];
       if (p?.status === "verified") {
-        const finalized = await finalizeVerifiedPaymentInTx(tx, p);
-        if (finalized?.ok) {
+        const fin = await finalizeVerifiedPaymentInTx(tx, p);
+        if (fin?.ok) {
           return {
             ok: true as const,
             duplicate: true,
             orderId: payment.orderId,
-            refId: p.refId ?? verify.refId,
+            refId: p.refId ?? verifiedRef,
           };
         }
+        if (fin && fin.ok === false) {
+          return { ok: false as const, status: fin.status, error: fin.error };
+        }
       }
-      return {
-        ok: false as const,
-        status: 409,
-        error: "already processed",
-      };
+      return { ok: false as const, status: 409, error: "already processed" };
     }
-    await markOrderPaidInTx(tx, payment.orderId);
-    await enqueuePostOrderPaidInTx(tx, payment.orderId);
+    const paid = await markOrderPaidInTx(tx, payment.orderId);
+    if (!paid) {
+      const orderNow = await tx
+        .select()
+        .from(shopOrders)
+        .where(eq(shopOrders.id, payment.orderId))
+        .limit(1);
+      const st = orderNow[0]?.status;
+      if (st === "cancelled") {
+        await refundRequiredForCancelledOrder(tx, payment.id, payment.orderId);
+        return { ok: false as const, status: 409, error: "order cancelled" };
+      }
+      if (st === "paid" || st === "fulfillment" || st === "completed") {
+        return {
+          ok: true as const,
+          duplicate: true,
+          orderId: payment.orderId,
+          refId: verifiedRef,
+        };
+      }
+    } else {
+      await enqueuePostOrderPaidInTx(tx, payment.orderId);
+    }
     return {
       ok: true as const,
-      duplicate: false,
+      duplicate: !paid,
       orderId: payment.orderId,
-      refId: verify.refId,
+      refId: verifiedRef,
     };
   });
 

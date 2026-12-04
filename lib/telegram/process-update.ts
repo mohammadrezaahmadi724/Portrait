@@ -6,6 +6,7 @@ import { createOrderIdempotent } from "../store/order-engine";
 import { telegramApiCall } from "./api";
 import { consumeTelegramLinkCode } from "./link-code";
 import { getSiteUrl } from "../site-url";
+import { checkIpRateLimit } from "../rate-limit/ip-bucket";
 
 type TelegramUpdate = {
   update_id: number;
@@ -26,6 +27,14 @@ type TelegramUpdate = {
 export async function processTelegramUpdateJob(payload: { update?: unknown }) {
   const update = payload.update as TelegramUpdate | undefined;
   if (!update) return;
+
+  if (update.message?.text === "/start") {
+    await telegramApiCall("sendMessage", {
+      chat_id: update.message.chat.id,
+      text: "برای اتصال حساب، از پنل کاربری لینک «اتصال تلگرام» را بگیرید و با /start <کد> بزنید. برای خرید /shop",
+    });
+    return;
+  }
 
   if (update.message?.text?.startsWith("/start ")) {
     const code = update.message.text.slice("/start ".length).trim();
@@ -50,30 +59,51 @@ export async function processTelegramUpdateJob(payload: { update?: unknown }) {
   if (update.callback_query?.data?.startsWith("order:")) {
     const productId = update.callback_query.data.slice("order:".length);
     const externalId = String(update.callback_query.from.id);
-    const userId = await resolveBotLinkedUserId("telegram", externalId);
+    const chatId = update.callback_query.message?.chat.id;
     await telegramApiCall("answerCallbackQuery", {
       callback_query_id: update.callback_query.id,
-      text: userId ? "در حال ثبت سفارش…" : "ابتدا حساب را در سایت وصل کنید.",
-      show_alert: !userId,
     });
-    if (!userId) return;
+    const userId = await resolveBotLinkedUserId("telegram", externalId);
+    if (!userId) {
+      if (chatId != null) {
+        await telegramApiCall("sendMessage", {
+          chat_id: chatId,
+          text: "ابتدا حساب را در سایت وصل کنید.",
+        });
+      }
+      return;
+    }
+    const allowed = await checkIpRateLimit(`tg-order:${userId}:${productId}`, 3);
+    if (!allowed) {
+      if (chatId != null) {
+        await telegramApiCall("sendMessage", {
+          chat_id: chatId,
+          text: "تعداد درخواست زیاد است؛ کمی بعد دوباره تلاش کنید.",
+        });
+      }
+      return;
+    }
     try {
       const result = await createOrderIdempotent({
         source: "telegram_bot",
         userId,
         lines: [{ productId, quantity: 1 }],
-        idempotencyKey: `tg-${update.update_id}`,
+        idempotencyKey: `tg-${userId}-${productId}-${update.update_id}`,
       });
-      const payUrl = `${getSiteUrl()}/portrait-shop/payment-result?orderId=${result.order.id}`;
-      await telegramApiCall("sendMessage", {
-        chat_id: update.callback_query.message?.chat.id,
-        text: `سفارش ثبت شد. پرداخت فقط از سایت:\n${payUrl}`,
-      });
+      const payUrl = `${getSiteUrl()}/portrait-shop/pay?orderId=${result.order.id}`;
+      if (chatId != null) {
+        await telegramApiCall("sendMessage", {
+          chat_id: chatId,
+          text: `سفارش ثبت شد. پرداخت:\n${payUrl}`,
+        });
+      }
     } catch {
-      await telegramApiCall("sendMessage", {
-        chat_id: update.callback_query.message?.chat.id,
-        text: "ثبت سفارش ممکن نشد.",
-      });
+      if (chatId != null) {
+        await telegramApiCall("sendMessage", {
+          chat_id: chatId,
+          text: "ثبت سفارش ممکن نشد.",
+        });
+      }
     }
   }
 }
@@ -88,7 +118,7 @@ async function sendProductKeyboard(chatId: number) {
     .orderBy(asc(shopProducts.title))
     .limit(20);
   const keyboard = products.map((p) => [
-  {
+    {
       text: p.title,
       callback_data: `order:${p.id}`,
     },

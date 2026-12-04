@@ -4,17 +4,22 @@ import { shopOrderItems, shopOrders, shopProducts } from "../../db/schema";
 
 export const CANCEL_STALE_ORDERS_JOB = "cancel_stale_pending_orders";
 
-export function orderPaymentTtlMinutes(): number {
+export function orderPaymentTtlMinutes(): number | null {
   const raw = process.env.ORDER_PAYMENT_TTL_MINUTES?.trim();
-  if (!raw) return 30;
+  if (!raw) return null;
   const n = Number(raw);
-  return Number.isFinite(n) && n > 0 ? n : 30;
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n;
 }
 
 export async function runCancelStalePendingOrders() {
   const db = getDb();
   if (!db) return { ok: false, message: "no db" };
-  const cutoff = new Date(Date.now() - orderPaymentTtlMinutes() * 60_000);
+  const ttl = orderPaymentTtlMinutes();
+  if (ttl == null) {
+    return { ok: true, message: "ORDER_PAYMENT_TTL_MINUTES not configured; skipped" };
+  }
+  const cutoff = new Date(Date.now() - ttl * 60_000);
   const stale = await db
     .select()
     .from(shopOrders)
