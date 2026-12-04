@@ -17,6 +17,9 @@ export default async function PanelDashLayout({
   if (!user) {
     redirect("/panel/login");
   }
+  if (user.role === "customer") {
+    redirect("/panel/account");
+  }
 
   const dbNote = databaseStatusMessage();
   const modules = await listModules();

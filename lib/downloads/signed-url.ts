@@ -1,12 +1,17 @@
 import { createHmac, timingSafeEqual } from "crypto";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "../../db/client";
-import { shopDownloadAssets, shopDownloadLogs } from "../../db/schema";
+import {
+  shopDownloadAssets,
+  shopDownloadLogs,
+  shopOrders,
+  shopOrderItems,
+} from "../../db/schema";
 
 const TTL_SEC = 900;
 
 function secret(): string | null {
-  const s = process.env.DOWNLOAD_SIGNING_SECRET ?? process.env.SESSION_SECRET;
+  const s = process.env.DOWNLOAD_SIGNING_SECRET?.trim();
   return s && s.length >= 16 ? s : null;
 }
 
@@ -36,18 +41,35 @@ export function verifyDownloadToken(token: string): { assetId: string; userId: s
   return { assetId, userId };
 }
 
-export async function resolveDownloadPath(assetId: string, userId: string, ip?: string) {
+export async function userMayDownloadAsset(userId: string, assetId: string): Promise<boolean> {
   const db = getDb();
-  if (!db) return null;
-  const rows = await db
+  if (!db) return false;
+  const assets = await db
     .select()
     .from(shopDownloadAssets)
     .where(eq(shopDownloadAssets.id, assetId))
     .limit(1);
-  const asset = rows[0];
-  if (!asset) return null;
+  const asset = assets[0];
+  if (!asset) return false;
+  const paid = await db
+    .select({ id: shopOrderItems.id })
+    .from(shopOrderItems)
+    .innerJoin(shopOrders, eq(shopOrders.id, shopOrderItems.orderId))
+    .where(
+      and(
+        eq(shopOrders.userId, userId),
+        eq(shopOrderItems.productId, asset.productId),
+        inArray(shopOrders.status, ["paid", "completed", "fulfillment"])
+      )
+    )
+    .limit(1);
+  return Boolean(paid[0]);
+}
+
+export async function logDownload(assetId: string, userId: string, ip?: string) {
+  const db = getDb();
+  if (!db) return;
   await db.insert(shopDownloadLogs).values({ userId, assetId, ip });
-  return asset.storagePath;
 }
 
 export function buildSignedDownloadUrl(assetId: string, userId: string, siteUrl: string): string | null {

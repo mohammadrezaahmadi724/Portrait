@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "../../db/client";
 import {
   shopOrderItems,
@@ -6,45 +6,67 @@ import {
   shopProducts,
 } from "../../db/schema";
 import type { OrderSource } from "./constants";
-import { assertShopAcceptsOrders } from "./shop-sales";
+import { assertShopAcceptsOrdersInTx } from "./shop-sales";
 import { assertUserMayPurchaseProduct } from "./purchase-gate";
 import { isModuleEnabled } from "../modules/registry";
+import { OrderEngineError } from "./order-errors";
+import { resolveOrderLine } from "./pricing-resolve";
 
-export type CreateOrderLine = {
+export type CreateOrderLineInput = {
   productId: string;
   planId?: string;
   quantity?: number;
-  unitPrice: bigint;
   config?: Record<string, unknown>;
 };
+
+export async function findIdempotentOrder(input: {
+  source: OrderSource;
+  partnerId?: string;
+  idempotencyKey?: string;
+}) {
+  if (!input.idempotencyKey) return null;
+  const db = getDb();
+  if (!db) return null;
+  const rows = await db
+    .select()
+    .from(shopOrders)
+    .where(
+      and(
+        eq(shopOrders.source, input.source),
+        input.partnerId
+          ? eq(shopOrders.partnerId, input.partnerId)
+          : isNull(shopOrders.partnerId),
+        eq(shopOrders.idempotencyKey, input.idempotencyKey)
+      )
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
 
 export async function createOrderIdempotent(input: {
   userId?: string;
   source: OrderSource;
-  currency: string;
-  lines: CreateOrderLine[];
+  lines?: CreateOrderLineInput[];
+  walletTopupRial?: bigint;
   idempotencyKey?: string;
   partnerId?: string;
   partnerExternalId?: string;
 }) {
   if (!(await isModuleEnabled("store"))) {
-    throw new Error("module disabled");
+    throw new OrderEngineError("module_disabled", "store module disabled", 403);
   }
-  await assertShopAcceptsOrders();
   const db = getDb();
   if (!db) {
-    throw new Error("DATABASE_URL not configured");
+    throw new OrderEngineError("no_database", "DATABASE_URL not configured", 503);
   }
 
-  if (input.idempotencyKey) {
-    const existing = await db
-      .select()
-      .from(shopOrders)
-      .where(eq(shopOrders.idempotencyKey, input.idempotencyKey))
-      .limit(1);
-    if (existing[0]) {
-      return { order: existing[0], created: false };
-    }
+  const existingIdem = await findIdempotentOrder({
+    source: input.source,
+    partnerId: input.partnerId,
+    idempotencyKey: input.idempotencyKey,
+  });
+  if (existingIdem) {
+    return { order: existingIdem, created: false };
   }
 
   if (input.partnerId && input.partnerExternalId) {
@@ -63,33 +85,64 @@ export async function createOrderIdempotent(input: {
     }
   }
 
-  let total = BigInt(0);
-  for (const line of input.lines) {
-    const qty = line.quantity ?? 1;
-    total += line.unitPrice * BigInt(qty);
+  if (input.walletTopupRial != null) {
+    if (input.walletTopupRial <= BigInt(0)) {
+      throw new OrderEngineError("invalid_amount", "invalid topup amount", 400);
+    }
+    return db.transaction(async (tx) => {
+      await assertShopAcceptsOrdersInTx(tx);
+      const [order] = await tx
+        .insert(shopOrders)
+        .values({
+          userId: input.userId,
+          source: input.source,
+          status: "pending_payment",
+          currency: "IRR",
+          totalAmount: input.walletTopupRial!,
+          idempotencyKey: input.idempotencyKey,
+          metadata: { kind: "wallet_topup" },
+        })
+        .returning();
+      return { order, created: true };
+    });
   }
 
-  for (const line of input.lines) {
+  const lines = input.lines ?? [];
+  if (lines.length === 0) {
+    throw new OrderEngineError("invalid", "no lines", 400);
+  }
+
+  for (const line of lines) {
     await assertUserMayPurchaseProduct(input.userId, line.productId);
   }
 
   return db.transaction(async (tx) => {
-    for (const line of input.lines) {
-      const qty = line.quantity ?? 1;
+    await assertShopAcceptsOrdersInTx(tx);
+
+    const resolved = [];
+    for (const line of lines) {
+      resolved.push(await resolveOrderLine(tx, line));
+    }
+    let total = BigInt(0);
+    for (const r of resolved) {
+      total += r.lineTotalIrr;
+    }
+
+    for (const r of resolved) {
       const cap = await tx
         .update(shopProducts)
         .set({
-          digitalSold: sql`${shopProducts.digitalSold} + ${qty}`,
+          digitalSold: sql`${shopProducts.digitalSold} + ${r.quantity}`,
         })
         .where(
           and(
-            eq(shopProducts.id, line.productId),
-            sql`(${shopProducts.digitalCapacity} IS NULL OR ${shopProducts.digitalSold} + ${qty} <= ${shopProducts.digitalCapacity})`
+            eq(shopProducts.id, r.productId),
+            sql`(${shopProducts.digitalCapacity} IS NULL OR ${shopProducts.digitalSold} + ${r.quantity} <= ${shopProducts.digitalCapacity})`
           )
         )
         .returning({ id: shopProducts.id });
       if (cap.length === 0) {
-        throw new Error("capacity_exhausted");
+        throw new OrderEngineError("capacity_exhausted", "capacity exhausted", 409);
       }
     }
 
@@ -99,7 +152,7 @@ export async function createOrderIdempotent(input: {
         userId: input.userId,
         source: input.source,
         status: "pending_payment",
-        currency: input.currency,
+        currency: "IRR",
         totalAmount: total,
         idempotencyKey: input.idempotencyKey,
         partnerId: input.partnerId,
@@ -107,17 +160,15 @@ export async function createOrderIdempotent(input: {
       })
       .returning();
 
-    for (const line of input.lines) {
-      const qty = line.quantity ?? 1;
-      const lineTotal = line.unitPrice * BigInt(qty);
+    for (const r of resolved) {
       await tx.insert(shopOrderItems).values({
         orderId: order.id,
-        productId: line.productId,
-        planId: line.planId,
-        quantity: qty,
-        unitPrice: line.unitPrice,
-        lineTotal,
-        configJson: line.config ?? {},
+        productId: r.productId,
+        planId: r.planId,
+        quantity: r.quantity,
+        unitPrice: r.unitPriceIrr,
+        lineTotal: r.lineTotalIrr,
+        configJson: r.config,
       });
     }
 
@@ -125,23 +176,36 @@ export async function createOrderIdempotent(input: {
   });
 }
 
-export async function markOrderPaidIdempotent(orderId: string, paymentId: string) {
+export async function markOrderPaidIdempotent(orderId: string, _paymentId: string) {
   const db = getDb();
-  if (!db) throw new Error("DATABASE_URL not configured");
-  const rows = await db
-    .select()
-    .from(shopOrders)
-    .where(eq(shopOrders.id, orderId))
-    .limit(1);
-  const order = rows[0];
-  if (!order) throw new Error("order not found");
-  if (order.status === "paid" || order.status === "completed" || order.status === "fulfillment") {
-    return { order, duplicate: true };
+  if (!db) {
+    throw new OrderEngineError("no_database", "DATABASE_URL not configured", 503);
   }
   const [updated] = await db
     .update(shopOrders)
     .set({ status: "paid", updatedAt: new Date() })
-    .where(eq(shopOrders.id, orderId))
+    .where(
+      and(eq(shopOrders.id, orderId), eq(shopOrders.status, "pending_payment"))
+    )
     .returning();
+  if (!updated) {
+    const rows = await db
+      .select()
+      .from(shopOrders)
+      .where(eq(shopOrders.id, orderId))
+      .limit(1);
+    const order = rows[0];
+    if (!order) {
+      throw new OrderEngineError("order_not_found", "order not found", 404);
+    }
+    if (
+      order.status === "paid" ||
+      order.status === "completed" ||
+      order.status === "fulfillment"
+    ) {
+      return { order, duplicate: true };
+    }
+    throw new OrderEngineError("invalid_order_state", "order not payable", 409);
+  }
   return { order: updated, duplicate: false };
 }

@@ -7,6 +7,9 @@ export async function guardPanelPage(moduleKey: string) {
   if (!user) {
     redirect("/panel/login");
   }
+  if (user.role === "customer") {
+    redirect("/panel/account");
+  }
   if (!(await isModuleEnabled(moduleKey))) {
     notFound();
   }

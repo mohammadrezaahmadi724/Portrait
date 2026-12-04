@@ -13,6 +13,11 @@ export async function guardPanelApi(
       error: NextResponse.json({ error: "unauthorized" }, { status: 401 }),
     };
   }
+  if (user.role === "customer") {
+    return {
+      error: NextResponse.json({ error: "forbidden" }, { status: 403 }),
+    };
+  }
   if (!(await isModuleEnabled(moduleKey))) {
     return {
       error: NextResponse.json({ error: "module disabled" }, { status: 403 }),

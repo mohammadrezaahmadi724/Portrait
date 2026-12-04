@@ -6,8 +6,6 @@ import { createOrderIdempotent } from "../store/order-engine";
 export async function convertServiceRequestToOrder(input: {
   requestId: string;
   productId: string;
-  unitPrice: bigint;
-  currency: string;
 }) {
   const db = getDb();
   if (!db) throw new Error("DATABASE_URL not configured");
@@ -21,8 +19,7 @@ export async function convertServiceRequestToOrder(input: {
   const order = await createOrderIdempotent({
     source: "website",
     userId: req.userId ?? undefined,
-    currency: input.currency,
-    lines: [{ productId: input.productId, unitPrice: input.unitPrice }],
+    lines: [{ productId: input.productId }],
     idempotencyKey: `request-${input.requestId}`,
   });
   await db

@@ -2,10 +2,11 @@ import { guardPanelPage } from "../../../../lib/panel/page-access";
 import { desc } from "drizzle-orm";
 import { getDb } from "../../../../db/client";
 import { partnerApps, userApiTokenRequests } from "../../../../db/schema";
-import { approveTokenRequest } from "./actions";
+import { approveTokenRequest, readAndClearOneTimeToken } from "./actions";
 
 export default async function PartnerAdminPage() {
   await guardPanelPage("partner_api");
+  const oneTimeToken = await readAndClearOneTimeToken();
   const db = getDb();
   const partners = db ? await db.select().from(partnerApps) : [];
   const tokenReqs =
@@ -19,6 +20,11 @@ export default async function PartnerAdminPage() {
   return (
     <>
       <h2 style={{ marginTop: 0 }}>API شریک و توکن کاربر</h2>
+      {oneTimeToken && (
+        <div className="panel-warn">
+          توکن API (فقط همین یک‌بار نمایش): <code>{oneTimeToken}</code>
+        </div>
+      )}
       {!partners.length && <p className="panel-muted">شریک تعریف نشده است.</p>}
       <h3>درخواست توکن API کاربر</h3>
       {!tokenReqs?.length && <p className="panel-muted">درخواستی نیست.</p>}

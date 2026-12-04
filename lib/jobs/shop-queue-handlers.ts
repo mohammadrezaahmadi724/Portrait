@@ -8,6 +8,7 @@ import {
 } from "../../db/schema";
 import { enqueueJob } from "../queue/internal-queue";
 import { refreshUsdProductPrices } from "../pricing/adapters";
+import { setShopForcedClosed } from "../store/shop-sales";
 import { desc } from "drizzle-orm";
 
 export const SHOP_OPEN_PRICE_CHECK_JOB = "shop_open_price_check";
@@ -37,6 +38,7 @@ export async function runShopOpenPriceCheck(): Promise<{ ok: boolean; message: s
     .limit(1);
   const rate = rateRows[0];
   if (!rate) {
+    await setShopForcedClosed(true);
     await db.insert(shopScheduleLog).values({
       event: "open_blocked",
       detail: "no usd exchange rate",
@@ -55,6 +57,7 @@ export async function runShopOpenPriceCheck(): Promise<{ ok: boolean; message: s
     await refreshUsdProductPrices(Number(rate.rateIrrPerUsd));
   } catch (e) {
     const msg = e instanceof Error ? e.message : "price refresh failed";
+    await setShopForcedClosed(true);
     await db.insert(shopScheduleLog).values({ event: "open_blocked", detail: msg });
     await db.insert(notificationOutbox).values({
       channel: "email",

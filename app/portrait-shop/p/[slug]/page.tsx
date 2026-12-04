@@ -6,6 +6,8 @@ import { buildTocFromHtml, injectHeadingIds } from "../../../../lib/portrait-sho
 import { formatPriceFrom } from "../../../../lib/portrait-shop/format-price";
 import { isModuleEnabled } from "../../../../lib/modules/registry";
 import { getSiteUrl } from "../../../../lib/site-url";
+import { safeJsonLdStringify } from "../../../../lib/portrait-shop/json-ld";
+import { startCheckout } from "./actions";
 
 export default async function ProductPage({
   params,
@@ -67,11 +69,11 @@ export default async function ProductPage({
       <link rel="canonical" href={canonical} />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(breadcrumbSchema) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(productSchema) }}
       />
       <nav className="shop-muted" aria-label="breadcrumb">
         <a href="/portrait-shop">فروشگاه</a> /{" "}
@@ -104,6 +106,47 @@ export default async function ProductPage({
           </ul>
         </section>
       )}
+      <section className="panel-card" style={{ margin: "1.5rem 0" }}>
+        <h2>خرید</h2>
+        <form action={startCheckout}>
+          <input type="hidden" name="productId" value={product.id} />
+          {plans.length > 0 && (
+            <p>
+              <label>
+                پلن
+                <br />
+                <select name="planId" required defaultValue={plans[0]?.id}>
+                  {plans.map((pl) => (
+                    <option key={pl.id} value={pl.id}>
+                      {pl.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </p>
+          )}
+          {product.productType === "template" && (
+            <p>
+              <label>
+                دامنه
+                <br />
+                <input name="domain" placeholder="example.com" />
+              </label>
+            </p>
+          )}
+          <p>
+            <label>
+              روش پرداخت
+              <br />
+              <select name="paymentMethod" defaultValue="zarinpal">
+                <option value="zarinpal">زرین‌پال</option>
+                <option value="wallet">کیف پول</option>
+              </select>
+            </label>
+          </p>
+          <button type="submit">ثبت سفارش و پرداخت</button>
+        </form>
+      </section>
       <div style={{ display: "flex", gap: "2rem", flexWrap: "wrap" }}>
         {toc.length > 0 && (
           <aside style={{ minWidth: 200 }}>

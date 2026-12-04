@@ -8,6 +8,7 @@ import {
   timestamp,
   jsonb,
   uniqueIndex,
+  check,
 } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 import { shopPlans, shopProducts } from "./store";
@@ -26,8 +27,12 @@ export const shopOrders = pgTable("shop_orders", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => ({
-  idem: uniqueIndex("shop_orders_idempotency").on(t.idempotencyKey),
   partnerExt: uniqueIndex("shop_orders_partner_ext").on(t.partnerId, t.partnerExternalId),
+  idemSource: uniqueIndex("shop_orders_idem_source").on(
+    t.source,
+    t.partnerId,
+    t.idempotencyKey
+  ),
 }));
 
 export const shopOrderItems = pgTable("shop_order_items", {
@@ -61,27 +66,42 @@ export const shopPayments = pgTable("shop_payments", {
   payIdem: uniqueIndex("shop_payments_idempotency").on(t.idempotencyKey),
 }));
 
-export const shopWallets = pgTable("shop_wallets", {
-  userId: uuid("user_id")
-    .primaryKey()
-    .references(() => users.id),
-  balanceRial: bigint("balance_rial", { mode: "bigint" }).notNull().default(sql`0`),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const shopWallets = pgTable(
+  "shop_wallets",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id),
+    balanceRial: bigint("balance_rial", { mode: "bigint" }).notNull().default(sql`0`),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    balanceNonNegative: check(
+      "shop_wallets_balance_non_negative",
+      sql`${t.balanceRial} >= 0`
+    ),
+  })
+);
 
-export const shopWalletLedger = pgTable("shop_wallet_ledger", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id),
-  amountRial: bigint("amount_rial", { mode: "bigint" }).notNull(),
-  balanceAfter: bigint("balance_after", { mode: "bigint" }).notNull(),
-  kind: text("kind").notNull(),
-  referenceId: text("reference_id"),
-  note: text("note"),
-  createdBy: uuid("created_by").references(() => users.id),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const shopWalletLedger = pgTable(
+  "shop_wallet_ledger",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    amountRial: bigint("amount_rial", { mode: "bigint" }).notNull(),
+    balanceAfter: bigint("balance_after", { mode: "bigint" }).notNull(),
+    kind: text("kind").notNull(),
+    referenceId: text("reference_id"),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    kindRefUnique: uniqueIndex("shop_wallet_ledger_kind_ref").on(t.kind, t.referenceId),
+  })
+);
 
 export const shopSubscriptions = pgTable("shop_subscriptions", {
   id: uuid("id").defaultRandom().primaryKey(),

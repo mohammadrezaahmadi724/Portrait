@@ -13,6 +13,18 @@ import {
   SHOP_OPEN_PRICE_CHECK_JOB,
 } from "./shop-queue-handlers";
 import { SUBSCRIPTION_EXPIRY_JOB } from "../subscriptions/lifecycle";
+import { POST_ORDER_PAID_JOB } from "./post-payment";
+import { runPostOrderPaid } from "./fulfill-order";
+import { isModuleEnabled } from "../modules/registry";
+
+const JOB_MODULES: Record<string, string> = {
+  daily_user_staff_report: "reports",
+  subscription_expiry_reminder: "store",
+  shop_open_price_check: "price_check_policy",
+  bot_price_update: "messenger_bots",
+  channel_publish: "messenger_bots",
+  post_order_paid: "store",
+};
 
 export async function processQueueBatch(workerId: string, limit = 5) {
   const results: { id: string; jobType: string; ok: boolean }[] = [];
@@ -22,6 +34,12 @@ export async function processQueueBatch(workerId: string, limit = 5) {
       break;
     }
     try {
+      const moduleKey = JOB_MODULES[job.jobType];
+      if (moduleKey && !(await isModuleEnabled(moduleKey))) {
+        await failJob(job.id, "module disabled");
+        results.push({ id: job.id, jobType: job.jobType, ok: false });
+        continue;
+      }
       if (job.jobType === DAILY_REPORT_JOB_TYPE) {
         const reportDate =
           (job.payload as { reportDate?: string }).reportDate ??
@@ -52,6 +70,15 @@ export async function processQueueBatch(workerId: string, limit = 5) {
         await runBotPriceUpdate();
       } else if (job.jobType === CHANNEL_PUBLISH_JOB) {
         await runChannelPublish(job.payload as { queueId?: string });
+      } else if (job.jobType === POST_ORDER_PAID_JOB) {
+        const out = await runPostOrderPaid(
+          String((job.payload as { orderId?: string }).orderId ?? "")
+        );
+        if (!out.ok) {
+          await failJob(job.id, out.message);
+          results.push({ id: job.id, jobType: job.jobType, ok: false });
+          continue;
+        }
       }
       await completeJob(job.id);
       results.push({ id: job.id, jobType: job.jobType, ok: true });

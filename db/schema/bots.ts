@@ -5,7 +5,25 @@ import {
   boolean,
   timestamp,
   jsonb,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+
+export const messengerBotUserLinks = pgTable(
+  "messenger_bot_user_links",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    platform: text("platform").notNull(),
+    externalUserId: text("external_user_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    platformUser: uniqueIndex("messenger_bot_user_links_platform_user").on(
+      t.platform,
+      t.externalUserId
+    ),
+  })
+);
 
 export const messengerBots = pgTable("messenger_bots", {
   id: uuid("id").defaultRandom().primaryKey(),

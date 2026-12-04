@@ -59,7 +59,7 @@ export async function POST(request: Request) {
       302
     );
   }
-  const token = createSessionToken(user.id, sid);
+  const token = createSessionToken(user.id, sid, secretToken);
   if (!token) {
     return NextResponse.redirect(
       new URL("/panel/login?err=session_secret", request.url),

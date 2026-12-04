@@ -1,22 +1,16 @@
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "../../db/client";
 import { shopWalletLedger, shopWallets } from "../../db/schema";
 import { isModuleEnabled } from "../modules/registry";
+import { OrderEngineError } from "../store/order-errors";
 
-export async function getOrCreateWallet(userId: string) {
+export async function ensureWalletRow(userId: string) {
   const db = getDb();
-  if (!db) throw new Error("DATABASE_URL not configured");
-  const existing = await db
-    .select()
-    .from(shopWallets)
-    .where(eq(shopWallets.userId, userId))
-    .limit(1);
-  if (existing[0]) return existing[0];
-  const [created] = await db
+  if (!db) throw new OrderEngineError("no_database", "DATABASE_URL not configured", 503);
+  await db
     .insert(shopWallets)
-    .values({ userId, balanceRial: BigInt(0) })
-    .returning();
-  return created;
+    .values({ userId, balanceRial: sql`0` })
+    .onConflictDoNothing();
 }
 
 export async function applyWalletDelta(input: {
@@ -28,45 +22,61 @@ export async function applyWalletDelta(input: {
   createdBy?: string;
 }) {
   if (!(await isModuleEnabled("wallet"))) {
-    throw new Error("module disabled");
+    throw new OrderEngineError("module_disabled", "wallet module disabled", 403);
   }
   const db = getDb();
-  if (!db) throw new Error("DATABASE_URL not configured");
+  if (!db) {
+    throw new OrderEngineError("no_database", "DATABASE_URL not configured", 503);
+  }
 
   return db.transaction(async (tx) => {
-    const [wallet] = await tx
-      .select()
-      .from(shopWallets)
-      .where(eq(shopWallets.userId, input.userId))
-      .limit(1);
-    let balance = wallet?.balanceRial ?? BigInt(0);
-    if (!wallet) {
-      await tx.insert(shopWallets).values({
-        userId: input.userId,
-        balanceRial: BigInt(0),
-      });
-    }
-    balance += input.amountRial;
-    if (balance < BigInt(0)) {
-      throw new Error("موجودی کیف پول کافی نیست");
-    }
     await tx
-      .update(shopWallets)
-      .set({ balanceRial: balance, updatedAt: new Date() })
-      .where(eq(shopWallets.userId, input.userId));
-    const [row] = await tx
+      .insert(shopWallets)
+      .values({ userId: input.userId, balanceRial: sql`0` })
+      .onConflictDoNothing();
+
+    if (input.referenceId) {
+      const dup = await tx
+        .select()
+        .from(shopWalletLedger)
+        .where(
+          and(
+            eq(shopWalletLedger.kind, input.kind),
+            eq(shopWalletLedger.referenceId, input.referenceId)
+          )
+        )
+        .limit(1);
+      if (dup[0]) {
+        return dup[0];
+      }
+    }
+
+    const updated = await tx.execute(sql`
+      UPDATE shop_wallets
+      SET balance_rial = balance_rial + ${input.amountRial},
+          updated_at = NOW()
+      WHERE user_id = ${input.userId}
+        AND balance_rial + ${input.amountRial} >= 0
+      RETURNING user_id, balance_rial
+    `);
+    const row = (updated as unknown as { user_id: string; balance_rial: string }[])[0];
+    if (!row) {
+      throw new OrderEngineError("insufficient_wallet", "موجودی کیف پول کافی نیست", 402);
+    }
+    const balanceAfter = BigInt(row.balance_rial);
+    const [ledger] = await tx
       .insert(shopWalletLedger)
       .values({
         userId: input.userId,
         amountRial: input.amountRial,
-        balanceAfter: balance,
+        balanceAfter,
         kind: input.kind,
         referenceId: input.referenceId,
         note: input.note,
         createdBy: input.createdBy,
       })
       .returning();
-    return row;
+    return ledger;
   });
 }
 

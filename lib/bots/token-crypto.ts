@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
 
 function key(): Buffer | null {
-  const raw = process.env.BOT_TOKEN_ENCRYPTION_KEY ?? process.env.SESSION_SECRET;
+  const raw = process.env.BOT_TOKEN_ENCRYPTION_KEY?.trim();
   if (!raw || raw.length < 16) return null;
   return createHash("sha256").update(raw).digest();
 }

@@ -8,7 +8,8 @@ import {
   checkPartnerRateLimit,
 } from "../../../../lib/partner/auth";
 import { createOrderIdempotent } from "../../../../lib/store/order-engine";
-import { assertShopAcceptsOrders } from "../../../../lib/store/shop-sales";
+import { orderErrorResponse } from "../../../../lib/store/order-errors";
+import { parseJsonBody } from "../../../../lib/http/parse-json";
 
 export async function POST(request: Request) {
   if (!(await isModuleEnabled("partner_api"))) {
@@ -25,19 +26,22 @@ export async function POST(request: Request) {
   if (!allowed) {
     return NextResponse.json({ error: "rate limit" }, { status: 429 });
   }
-  try {
-    await assertShopAcceptsOrders();
-  } catch (e) {
-    const code = (e as Error & { code?: string }).code;
-    return NextResponse.json(
-      { error: code ?? "shop_closed" },
-      { status: 403 }
-    );
+
+  const parsed = await parseJsonBody<{
+    productId?: string;
+    externalId?: string;
+    idempotencyKey?: string;
+    planId?: string;
+  }>(request);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: "invalid json" }, { status: 400 });
   }
-  const body = await request.json();
-  const productId = String(body.productId ?? "");
-  const externalId = String(body.externalId ?? "");
-  const idempotencyKey = body.idempotencyKey ? String(body.idempotencyKey) : undefined;
+  const productId = String(parsed.data.productId ?? "");
+  const externalId = String(parsed.data.externalId ?? "");
+  const idempotencyKey = parsed.data.idempotencyKey
+    ? String(parsed.data.idempotencyKey)
+    : undefined;
+  const planId = parsed.data.planId ? String(parsed.data.planId) : undefined;
   if (!productId || !externalId) {
     return NextResponse.json({ error: "invalid body" }, { status: 400 });
   }
@@ -50,29 +54,25 @@ export async function POST(request: Request) {
     .from(shopProducts)
     .where(eq(shopProducts.id, productId))
     .limit(1);
-  const product = products[0];
-  if (!product) {
+  if (!products[0]) {
     return NextResponse.json({ error: "product not found" }, { status: 404 });
   }
-  const result = await createOrderIdempotent({
-    source: "partner_api",
-    currency: product.currency,
-    lines: [
-      {
-        productId: product.id,
-        unitPrice: product.currency === "USD" && product.priceIrrComputed
-          ? product.priceIrrComputed
-          : product.priceAmount,
-        quantity: 1,
-      },
-    ],
-    partnerId: auth.partner.id,
-    partnerExternalId: externalId,
-    idempotencyKey,
-  });
-  return NextResponse.json({
-    orderId: result.order.id,
-    created: result.created,
-    status: result.order.status,
-  });
+
+  try {
+    const result = await createOrderIdempotent({
+      source: "partner_api",
+      lines: [{ productId, planId, quantity: 1 }],
+      partnerId: auth.partner.id,
+      partnerExternalId: externalId,
+      idempotencyKey,
+    });
+    return NextResponse.json({
+      orderId: result.order.id,
+      created: result.created,
+      status: result.order.status,
+    });
+  } catch (e) {
+    const { status, body } = orderErrorResponse(e);
+    return NextResponse.json(body, { status });
+  }
 }

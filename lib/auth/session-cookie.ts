@@ -4,10 +4,12 @@ import { cookies } from "next/headers";
 export const SESSION_COOKIE = "portrait_session";
 export const SESSION_COOKIE_PATH = "/panel";
 
-type SessionPayload = {
+export type SessionPayload = {
   sid: string;
   uid: string;
   exp: number;
+  /** Session secret token (signed in cookie; compared as sha256 to DB token_hash) */
+  stk: string;
 };
 
 function getSessionSecret(): string | null {
@@ -46,7 +48,7 @@ function verify(token: string): SessionPayload | null {
     const payload = JSON.parse(
       Buffer.from(body, "base64url").toString("utf8")
     ) as SessionPayload;
-    if (!payload.sid || !payload.uid || !payload.exp) {
+    if (!payload.sid || !payload.uid || !payload.exp || !payload.stk) {
       return null;
     }
     if (payload.exp < Math.floor(Date.now() / 1000)) {
@@ -58,11 +60,17 @@ function verify(token: string): SessionPayload | null {
   }
 }
 
-export function createSessionToken(userId: string, sessionId: string, ttlSeconds = 86400 * 7): string | null {
+export function createSessionToken(
+  userId: string,
+  sessionId: string,
+  sessionSecretToken: string,
+  ttlSeconds = 86400 * 7
+): string | null {
   const payload: SessionPayload = {
     sid: sessionId,
     uid: userId,
     exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+    stk: sessionSecretToken,
   };
   return sign(payload);
 }

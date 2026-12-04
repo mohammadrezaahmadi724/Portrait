@@ -27,3 +27,4 @@ export function getDb() {
 }
 
 export type PortraitDb = NonNullable<ReturnType<typeof getDb>>;
+export type PortraitDbTx = Parameters<Parameters<PortraitDb["transaction"]>[0]>[0];

@@ -1,7 +1,20 @@
 import { and, eq, gt } from "drizzle-orm";
+import { createHash, timingSafeEqual } from "crypto";
 import { getDb, isDatabaseConfigured } from "../../db/client";
 import { sessions, users } from "../../db/schema";
 import { readSessionFromCookies } from "../auth/session-cookie";
+
+function hashSessionToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function safeEqualHex(a: string, b: string): boolean {
+  try {
+    return timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
+  } catch {
+    return false;
+  }
+}
 
 export async function getPanelUser() {
   const payload = await readSessionFromCookies();
@@ -21,6 +34,7 @@ export async function getPanelUser() {
       displayName: users.displayName,
       isActive: users.isActive,
       sessionId: sessions.id,
+      tokenHash: sessions.tokenHash,
     })
     .from(users)
     .innerJoin(sessions, eq(sessions.userId, users.id))
@@ -33,7 +47,16 @@ export async function getPanelUser() {
       )
     )
     .limit(1);
-  return row[0] ?? null;
+  const found = row[0];
+  if (!found) {
+    return null;
+  }
+  const expected = hashSessionToken(payload.stk);
+  if (!safeEqualHex(expected, found.tokenHash)) {
+    return null;
+  }
+  const { tokenHash: _th, ...user } = found;
+  return user;
 }
 
 export function databaseStatusMessage(): string {

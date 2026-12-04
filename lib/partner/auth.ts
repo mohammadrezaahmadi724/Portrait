@@ -1,7 +1,8 @@
 import { createHash } from "crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "../../db/client";
-import { partnerApps, partnerRateEvents } from "../../db/schema";
+import { partnerApps } from "../../db/schema";
+import { checkPartnerRateLimitAtomic } from "./rate-limit";
 
 export function hashPartnerToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -28,32 +29,5 @@ export async function authenticatePartner(
 }
 
 export async function checkPartnerRateLimit(partnerId: string, limitPerMinute: number) {
-  const db = getDb();
-  if (!db) return true;
-  const bucket = new Date().toISOString().slice(0, 16);
-  const rows = await db
-    .select()
-    .from(partnerRateEvents)
-    .where(
-      and(
-        eq(partnerRateEvents.partnerId, partnerId),
-        eq(partnerRateEvents.bucketMinute, bucket)
-      )
-    )
-    .limit(1);
-  const current = rows[0]?.count ?? 0;
-  if (current >= limitPerMinute) return false;
-  if (rows[0]) {
-    await db
-      .update(partnerRateEvents)
-      .set({ count: sql`${partnerRateEvents.count} + 1` })
-      .where(eq(partnerRateEvents.id, rows[0].id));
-  } else {
-    await db.insert(partnerRateEvents).values({
-      partnerId,
-      bucketMinute: bucket,
-      count: 1,
-    });
-  }
-  return true;
+  return checkPartnerRateLimitAtomic(partnerId, limitPerMinute);
 }

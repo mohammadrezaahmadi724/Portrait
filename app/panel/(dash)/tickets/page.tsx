@@ -1,13 +1,15 @@
 import { getDb } from "../../../../db/client";
-import { ticketDepartments, supportTickets } from "../../../../db/schema";
+import { ticketDepartments } from "../../../../db/schema";
 import { guardPanelPage } from "../../../../lib/panel/page-access";
+import { getPanelUser } from "../../../../lib/panel/auth-context";
+import { listTicketsForStaffUser } from "../../../../lib/tickets/staff-scope";
 import { createDepartment } from "./actions";
 
 export default async function TicketsAdminPage() {
-  await guardPanelPage("tickets");
+  const user = await guardPanelPage("tickets");
   const db = getDb();
   const departments = db ? await db.select().from(ticketDepartments) : [];
-  const tickets = db ? await db.select().from(supportTickets).limit(30) : [];
+  const tickets = await listTicketsForStaffUser(user.id, user.role);
 
   return (
     <>

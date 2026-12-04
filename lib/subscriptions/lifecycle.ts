@@ -63,7 +63,8 @@ export async function upgradeSubscriptionPlan(
   return { subscription: updated, chargeAmount: plan[0].priceAmount };
 }
 
-export async function renewSubscription(subscriptionId: string) {
+/** Only after confirmed payment (post_order_paid job) */
+export async function renewSubscriptionAfterPayment(subscriptionId: string) {
   const db = getDb();
   if (!db) throw new Error("DATABASE_URL not configured");
   const rows = await db
@@ -82,11 +83,16 @@ export async function renewSubscription(subscriptionId: string) {
       .limit(1);
     if (plan[0]?.durationDays) durationDays = plan[0].durationDays;
   }
-  const started = new Date();
-  const ends = new Date(started.getTime() + durationDays * 86400000);
+  const now = new Date();
+  const base = sub.endsAt > now && sub.status === "active" ? sub.endsAt : now;
+  const ends = new Date(base.getTime() + durationDays * 86400000);
   const [updated] = await db
     .update(shopSubscriptions)
-    .set({ startedAt: started, endsAt: ends, status: "active" })
+    .set({
+      startedAt: sub.status === "active" ? sub.startedAt : now,
+      endsAt: ends,
+      status: "active",
+    })
     .where(eq(shopSubscriptions.id, subscriptionId))
     .returning();
   return updated;
