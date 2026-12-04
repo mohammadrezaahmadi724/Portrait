@@ -5,8 +5,10 @@ import {
   aiModelSettings,
   aiUsageLimits,
 } from "../../../../db/schema";
+import { guardPanelPage } from "../../../../lib/panel/page-access";
 
 export default async function AiAdminPage() {
+  await guardPanelPage("ai_settings");
   const db = getDb();
   const settings = db
     ? await db.select().from(aiModelSettings).orderBy(desc(aiModelSettings.updatedAt))

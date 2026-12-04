@@ -1,9 +1,11 @@
 import { desc } from "drizzle-orm";
 import { getDb } from "../../../../db/client";
 import { dailyReportRuns, serverLoadSnapshots } from "../../../../db/schema";
+import { guardPanelPage } from "../../../../lib/panel/page-access";
 import { enqueueDailyReportAction } from "./actions";
 
 export default async function ReportsPage() {
+  await guardPanelPage("reports");
   const db = getDb();
   const loads = db
     ? await db.select().from(serverLoadSnapshots).limit(1)

@@ -1,9 +1,11 @@
 import { desc } from "drizzle-orm";
 import { getDb } from "../../../../db/client";
 import { internalQueueJobs, notificationOutbox } from "../../../../db/schema";
+import { guardPanelPage } from "../../../../lib/panel/page-access";
 import { queueSmsPlaceholder, queueEmailFormAction } from "./actions";
 
 export default async function QueuePage() {
+  await guardPanelPage("queue_cron");
   const db = getDb();
   const jobs = db
     ? await db

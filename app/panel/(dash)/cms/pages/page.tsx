@@ -1,6 +1,7 @@
 import { desc } from "drizzle-orm";
 import { getDb } from "../../../../../db/client";
 import { cmsPages } from "../../../../../db/schema";
+import { guardPanelPage } from "../../../../../lib/panel/page-access";
 import {
   approveCmsPage,
   createCmsPage,
@@ -9,6 +10,7 @@ import {
 } from "./actions";
 
 export default async function CmsPagesAdminPage() {
+  await guardPanelPage("cms_pages");
   const db = getDb();
   const rows = db
     ? await db.select().from(cmsPages).orderBy(desc(cmsPages.sortOrder))

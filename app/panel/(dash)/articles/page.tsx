@@ -1,7 +1,7 @@
 import { desc } from "drizzle-orm";
 import { getDb } from "../../../../db/client";
 import { articles } from "../../../../db/schema";
-import { getPanelUser } from "../../../../lib/panel/auth-context";
+import { guardPanelPage } from "../../../../lib/panel/page-access";
 import {
   createArticle,
   deleteArticle,
@@ -10,8 +10,8 @@ import {
 } from "./actions";
 
 export default async function ArticlesAdminPage() {
+  const user = await guardPanelPage("cms_articles");
   const db = getDb();
-  const user = await getPanelUser();
   const rows = db
     ? await db.select().from(articles).orderBy(desc(articles.updatedAt))
     : [];
@@ -92,13 +92,25 @@ export default async function ArticlesAdminPage() {
               </>
             )}
             <div style={{ marginTop: "0.75rem" }}>
-              {isStaff && a.status !== "published" && (
+              {(isAdmin ||
+                (user.role === "staff" &&
+                  a.authorUserId === user.id &&
+                  a.status === "draft")) && (
+                <form action={setArticleStatus} style={{ display: "inline" }}>
+                  <input type="hidden" name="id" value={a.id} />
+                  <input type="hidden" name="status" value="pending_approval" />
+                  <button className="panel-btn" type="submit" disabled={!db}>
+                    ارسال برای تأیید
+                  </button>
+                </form>
+              )}{" "}
+              {isAdmin && (
                 <>
                   <form action={setArticleStatus} style={{ display: "inline" }}>
                     <input type="hidden" name="id" value={a.id} />
-                    <input type="hidden" name="status" value="pending_approval" />
+                    <input type="hidden" name="status" value="published" />
                     <button className="panel-btn" type="submit" disabled={!db}>
-                      ارسال برای تأیید
+                      انتشار
                     </button>
                   </form>{" "}
                   <form action={setArticleStatus} style={{ display: "inline" }}>
@@ -112,17 +124,17 @@ export default async function ArticlesAdminPage() {
                       بازنویسی در انتظار تأیید
                     </button>
                   </form>{" "}
+                  {a.status !== "draft" && (
+                    <form action={setArticleStatus} style={{ display: "inline" }}>
+                      <input type="hidden" name="id" value={a.id} />
+                      <input type="hidden" name="status" value="draft" />
+                      <button className="panel-btn" type="submit" disabled={!db}>
+                        برگشت به پیش‌نویس
+                      </button>
+                    </form>
+                  )}{" "}
                 </>
               )}
-              {isAdmin && (
-                <form action={setArticleStatus} style={{ display: "inline" }}>
-                  <input type="hidden" name="id" value={a.id} />
-                  <input type="hidden" name="status" value="published" />
-                  <button className="panel-btn" type="submit" disabled={!db}>
-                    انتشار
-                  </button>
-                </form>
-              )}{" "}
               {showDelete && (
                 <form action={deleteArticle} style={{ display: "inline" }}>
                   <input type="hidden" name="id" value={a.id} />

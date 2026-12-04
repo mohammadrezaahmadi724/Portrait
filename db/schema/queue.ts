@@ -7,12 +7,14 @@ import {
   jsonb,
 } from "drizzle-orm/pg-core";
 
+/** status: pending | processing | done | failed */
 export const internalQueueJobs = pgTable("internal_queue_jobs", {
   id: uuid("id").defaultRandom().primaryKey(),
   jobType: text("job_type").notNull(),
   payload: jsonb("payload").notNull().default({}),
   status: text("status").notNull().default("pending"),
   attempts: integer("attempts").notNull().default(0),
+  maxAttempts: integer("max_attempts").notNull().default(5),
   lockedAt: timestamp("locked_at", { withTimezone: true }),
   lockedBy: text("locked_by"),
   runAfter: timestamp("run_after", { withTimezone: true })

@@ -93,26 +93,44 @@ export async function setArticleStatus(formData: FormData) {
   }
   const id = String(formData.get("id"));
   const status = String(formData.get("status"));
-  const allowed = [
-    "draft",
-    "pending_approval",
-    "published",
-    "rewrite_pending_approval",
-  ];
-  if (!allowed.includes(status)) {
-    throw new Error("bad status");
+  const existing = await db
+    .select()
+    .from(articles)
+    .where(eq(articles.id, id))
+    .limit(1);
+  const article = existing[0];
+  if (!article) {
+    throw new Error("not found");
   }
-  if (status === "published") {
+
+  if (status === "pending_approval") {
+    if (user.role !== "admin" && user.role !== "staff") {
+      throw new Error("forbidden");
+    }
+    if (user.role === "staff") {
+      if (article.authorUserId !== user.id) {
+        throw new Error("forbidden");
+      }
+      if (article.status !== "draft") {
+        throw new Error("only draft can be submitted");
+      }
+    }
+  } else if (status === "published") {
     if (user.role !== "admin") {
       throw new Error("admin required for publish");
     }
-  } else if (status === "pending_approval" || status === "rewrite_pending_approval") {
-    if (user.role !== "admin" && user.role !== "staff") {
-      throw new Error("staff or admin required");
+  } else if (status === "draft") {
+    if (user.role !== "admin") {
+      throw new Error("admin required to revert to draft");
+    }
+  } else if (status === "rewrite_pending_approval") {
+    if (user.role !== "admin") {
+      throw new Error("admin required");
     }
   } else {
     throw new Error("status change not allowed");
   }
+
   const patch: Record<string, unknown> = {
     status,
     updatedAt: new Date(),

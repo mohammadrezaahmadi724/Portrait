@@ -1,9 +1,11 @@
 import UserSearchClient from "./user-search-client";
 import { getDb } from "../../../../db/client";
 import { users } from "../../../../db/schema";
+import { guardPanelPage } from "../../../../lib/panel/page-access";
 import { createStaffUser } from "./actions";
 
 export default async function UsersAdminPage() {
+  await guardPanelPage("customers_staff");
   const db = getDb();
   const list = db ? await db.select().from(users).limit(50) : [];
 

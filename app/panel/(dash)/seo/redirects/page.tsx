@@ -1,9 +1,11 @@
 import { desc } from "drizzle-orm";
 import { getDb } from "../../../../../db/client";
 import { seoRedirects } from "../../../../../db/schema";
+import { guardPanelPage } from "../../../../../lib/panel/page-access";
 import { createRedirect, deleteRedirect } from "./actions";
 
 export default async function SeoRedirectsPage() {
+  await guardPanelPage("seo_cms");
   const db = getDb();
   const rows = db
     ? await db.select().from(seoRedirects).orderBy(desc(seoRedirects.createdAt))

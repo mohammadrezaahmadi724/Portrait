@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "../../../../../db/client";
 import { cmsPages } from "../../../../../db/schema";
@@ -31,6 +31,14 @@ export async function createCmsPage(formData: FormData) {
   if (!title || !isSlugAllowed(slug)) {
     throw new Error("invalid title or slug");
   }
+  const dup = await db
+    .select({ id: cmsPages.id })
+    .from(cmsPages)
+    .where(eq(cmsPages.slug, slug))
+    .limit(1);
+  if (dup[0]) {
+    throw new Error("slug already exists");
+  }
   await db.insert(cmsPages).values({
     title,
     slug,
@@ -57,6 +65,22 @@ export async function updateCmsPage(formData: FormData) {
   const sortOrder = Number(formData.get("sortOrder") ?? 0);
   if (!isSlugAllowed(slug)) {
     throw new Error("invalid slug");
+  }
+  const existing = await db
+    .select()
+    .from(cmsPages)
+    .where(eq(cmsPages.id, id))
+    .limit(1);
+  if (!existing[0]) {
+    throw new Error("page not found");
+  }
+  const dup = await db
+    .select({ id: cmsPages.id })
+    .from(cmsPages)
+    .where(and(eq(cmsPages.slug, slug), ne(cmsPages.id, id)))
+    .limit(1);
+  if (dup[0]) {
+    throw new Error("slug already exists");
   }
   await db
     .update(cmsPages)

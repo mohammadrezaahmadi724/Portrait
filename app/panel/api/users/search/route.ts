@@ -2,16 +2,16 @@ import { NextResponse } from "next/server";
 import { ilike, or } from "drizzle-orm";
 import { getDb } from "../../../../../db/client";
 import { users } from "../../../../../db/schema";
-import { getPanelUser } from "../../../../../lib/panel/auth-context";
-import { isModuleEnabled } from "../../../../../lib/modules/registry";
+import { guardPanelApi } from "../../../../../lib/panel/api-access";
 
 export async function GET(request: Request) {
-  if (!(await isModuleEnabled("customers_staff"))) {
-    return NextResponse.json({ error: "module disabled" }, { status: 403 });
+  const guard = await guardPanelApi("customers_staff");
+  if ("error" in guard) {
+    return guard.error;
   }
-  const user = await getPanelUser();
-  if (!user || (user.role !== "admin" && user.role !== "staff")) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { user } = guard;
+  if (user.role !== "admin" && user.role !== "staff") {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
   const db = getDb();
   if (!db) {

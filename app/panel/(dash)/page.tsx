@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { isDatabaseConfigured } from "../../../db/client";
+import { guardPanelPage } from "../../../lib/panel/page-access";
 
-export default function PanelHomePage() {
+export default async function PanelHomePage() {
+  await guardPanelPage("auth_temp");
   return (
     <>
       <h2 style={{ marginTop: 0 }}>داشبورد</h2>

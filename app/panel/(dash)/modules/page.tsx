@@ -1,7 +1,9 @@
+import { guardPanelPage } from "../../../../lib/panel/page-access";
 import { listModules } from "../../../../lib/modules/registry";
 import { toggleModule } from "./actions";
 
 export default async function ModulesPage() {
+  await guardPanelPage("auth_temp");
   const modules = await listModules();
 
   return (

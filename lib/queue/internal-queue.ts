@@ -1,8 +1,10 @@
-import { eq, and, lte, isNull, or, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "../../db/client";
 import { internalQueueJobs } from "../../db/schema";
 
 const LOCK_TTL_MS = 5 * 60 * 1000;
+
+type ClaimedJobRow = typeof internalQueueJobs.$inferSelect;
 
 export async function enqueueJob(
   jobType: string,
@@ -25,49 +27,44 @@ export async function enqueueJob(
   return rows[0]?.id ?? null;
 }
 
-export async function claimNextJob(workerId: string) {
+export async function claimNextJob(workerId: string): Promise<ClaimedJobRow | null> {
   const db = getDb();
   if (!db) {
     return null;
   }
   const now = new Date();
   const staleLock = new Date(Date.now() - LOCK_TTL_MS);
-  const candidates = await db
-    .select()
-    .from(internalQueueJobs)
-    .where(
-      and(
-        eq(internalQueueJobs.status, "pending"),
-        lte(internalQueueJobs.runAfter, now),
-        or(
-          isNull(internalQueueJobs.lockedAt),
-          lte(internalQueueJobs.lockedAt, staleLock)
+
+  const result = await db.execute(sql`
+    WITH picked AS (
+      SELECT id
+      FROM internal_queue_jobs
+      WHERE (
+        (status = 'pending' AND run_after <= ${now})
+        OR (
+          status = 'processing'
+          AND locked_at IS NOT NULL
+          AND locked_at <= ${staleLock}
         )
       )
+      ORDER BY run_after ASC
+      FOR UPDATE SKIP LOCKED
+      LIMIT 1
     )
-    .orderBy(internalQueueJobs.runAfter)
-    .limit(1);
-  const job = candidates[0];
-  if (!job) {
-    return null;
-  }
-  const updated = await db
-    .update(internalQueueJobs)
-    .set({
-      status: "processing",
-      lockedAt: now,
-      lockedBy: workerId,
-      attempts: sql`${internalQueueJobs.attempts} + 1`,
-      updatedAt: now,
-    })
-    .where(
-      and(
-        eq(internalQueueJobs.id, job.id),
-        eq(internalQueueJobs.status, "pending")
-      )
-    )
-    .returning();
-  return updated[0] ?? null;
+    UPDATE internal_queue_jobs AS j
+    SET
+      status = 'processing',
+      locked_at = ${now},
+      locked_by = ${workerId},
+      attempts = j.attempts + 1,
+      updated_at = ${now}
+    FROM picked
+    WHERE j.id = picked.id
+    RETURNING j.*
+  `);
+
+  const rows = result as unknown as ClaimedJobRow[];
+  return rows[0] ?? null;
 }
 
 export async function completeJob(id: string) {
@@ -91,10 +88,21 @@ export async function failJob(id: string, error: string) {
   if (!db) {
     return;
   }
+  const rows = await db
+    .select()
+    .from(internalQueueJobs)
+    .where(eq(internalQueueJobs.id, id))
+    .limit(1);
+  const job = rows[0];
+  if (!job) {
+    return;
+  }
+  const maxAttempts = job.maxAttempts ?? 5;
+  const nextStatus = job.attempts >= maxAttempts ? "failed" : "pending";
   await db
     .update(internalQueueJobs)
     .set({
-      status: "pending",
+      status: nextStatus,
       lastError: error,
       lockedAt: null,
       lockedBy: null,

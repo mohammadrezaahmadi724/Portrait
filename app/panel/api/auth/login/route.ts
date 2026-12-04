@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "../../../../../db/client";
@@ -6,12 +7,15 @@ import { verifyPassword } from "../../../../../lib/auth/password";
 import {
   SESSION_COOKIE,
   createSessionToken,
-  newSessionId,
   sessionCookieOptions,
 } from "../../../../../lib/auth/session-cookie";
-import { isModuleEnabled } from "../../../../../lib/modules/registry";
+import {
+  ensureModuleRows,
+  isModuleEnabled,
+} from "../../../../../lib/modules/registry";
 
 export async function POST(request: Request) {
+  await ensureModuleRows();
   if (!(await isModuleEnabled("auth_temp"))) {
     return NextResponse.json({ error: "auth_temp module disabled" }, { status: 403 });
   }
@@ -37,14 +41,24 @@ export async function POST(request: Request) {
       302
     );
   }
-  const sid = newSessionId();
+  const secretToken = randomBytes(32).toString("hex");
+  const tokenHash = createHash("sha256").update(secretToken).digest("hex");
   const expires = new Date(Date.now() + 7 * 86400 * 1000);
-  await db.insert(sessions).values({
-    id: sid,
-    userId: user.id,
-    tokenHash: sid,
-    expiresAt: expires,
-  });
+  const inserted = await db
+    .insert(sessions)
+    .values({
+      userId: user.id,
+      tokenHash,
+      expiresAt: expires,
+    })
+    .returning({ id: sessions.id });
+  const sid = inserted[0]?.id;
+  if (!sid) {
+    return NextResponse.redirect(
+      new URL("/panel/login?err=session", request.url),
+      302
+    );
+  }
   const token = createSessionToken(user.id, sid);
   if (!token) {
     return NextResponse.redirect(
