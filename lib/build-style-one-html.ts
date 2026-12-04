@@ -8,12 +8,12 @@ const HEADER_END = "<!-- header end -->";
 const FOOTER_START = "<!-- footer strt -->";
 const FOOTER_END = "<!-- footer end -->";
 
-/**
- * @param {'index' | 'about'} pageId
- * @param {string} [cwd]
- * @returns {Buffer}
- */
-export function buildStyleOneHtmlBuffer(pageId, cwd = process.cwd()) {
+type StyleOnePageId = "index" | "about";
+
+export function buildStyleOneHtmlBuffer(
+  pageId: StyleOnePageId,
+  cwd: string = process.cwd()
+): Buffer {
   const fileName = pageId === "index" ? "index.html" : `${pageId}.html`;
   const filePath = path.join(cwd, "public", fileName);
   const text = fs.readFileSync(filePath, "utf8");
@@ -48,11 +48,9 @@ export function buildStyleOneHtmlBuffer(pageId, cwd = process.cwd()) {
   return Buffer.from(html, "utf8");
 }
 
-/**
- * @param {'index' | 'about'} pageId
- * @param {string} [cwd]
- * @returns {string}
- */
-export function buildStyleOneHtml(pageId, cwd = process.cwd()) {
+export function buildStyleOneHtml(
+  pageId: StyleOnePageId,
+  cwd: string = process.cwd()
+): string {
   return buildStyleOneHtmlBuffer(pageId, cwd).toString("utf8");
 }
