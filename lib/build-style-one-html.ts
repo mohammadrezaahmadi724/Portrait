@@ -8,14 +8,34 @@ const HEADER_END = "<!-- header end -->";
 const FOOTER_START = "<!-- footer strt -->";
 const FOOTER_END = "<!-- footer end -->";
 
-type StyleOnePageId = "index" | "about";
+type StyleOnePageId =
+  | "index"
+  | "about"
+  | "team"
+  | "service"
+  | "service-details"
+  | "blog"
+  | "blog-details"
+  | "project";
+
+function resolveSourcePath(pageId: StyleOnePageId, cwd: string): string {
+  if (pageId === "index") {
+    return path.join(cwd, "public", "index.html");
+  }
+  const fileName = `${pageId}.html`;
+  const pageSourcePath = path.join(cwd, "page-source", fileName);
+  if (fs.existsSync(pageSourcePath)) {
+    return pageSourcePath;
+  }
+  return path.join(cwd, "public", fileName);
+}
 
 export function buildStyleOneHtmlBuffer(
   pageId: StyleOnePageId,
   cwd: string = process.cwd()
 ): Buffer {
   const fileName = pageId === "index" ? "index.html" : `${pageId}.html`;
-  const filePath = path.join(cwd, "public", fileName);
+  const filePath = resolveSourcePath(pageId, cwd);
   const text = fs.readFileSync(filePath, "utf8");
   const lines = text.split(/\r?\n/);
 
