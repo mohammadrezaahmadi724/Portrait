@@ -19,6 +19,9 @@ export async function toggleModule(formData: FormData) {
   await ensureModuleRows();
   const key = String(formData.get("key"));
   const enabled = String(formData.get("enabled")) === "true";
+  if (key === "auth_temp" && !enabled) {
+    throw new Error("auth_temp cannot be disabled");
+  }
   await db
     .update(portraitModules)
     .set({ enabled, updatedAt: new Date() })

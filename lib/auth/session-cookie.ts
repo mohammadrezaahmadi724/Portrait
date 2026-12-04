@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 
 export const SESSION_COOKIE = "portrait_session";
+export const SESSION_COOKIE_PATH = "/panel";
 
 type SessionPayload = {
   sid: string;
@@ -77,4 +78,14 @@ export async function readSessionFromCookies(): Promise<SessionPayload | null> {
 
 export function newSessionId(): string {
   return randomBytes(24).toString("hex");
+}
+
+export function sessionCookieOptions(maxAgeSeconds: number) {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    path: SESSION_COOKIE_PATH,
+    secure: process.env.NODE_ENV === "production",
+    maxAge: maxAgeSeconds,
+  };
 }

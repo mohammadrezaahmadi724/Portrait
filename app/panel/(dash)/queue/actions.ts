@@ -5,8 +5,10 @@ import { notificationOutbox } from "../../../../db/schema";
 import { queueEmailPlaceholder } from "../../../../lib/jobs/daily-user-staff-report";
 import { revalidatePath } from "next/cache";
 import { isModuleEnabled } from "../../../../lib/modules/registry";
+import { requireStaffOrAdmin } from "../../../../lib/panel/auth-context";
 
 export async function queueEmailFormAction(formData: FormData) {
+  await requireStaffOrAdmin();
   if (!(await isModuleEnabled("queue_cron"))) {
     throw new Error("module disabled");
   }
@@ -18,6 +20,7 @@ export async function queueEmailFormAction(formData: FormData) {
 }
 
 export async function queueSmsPlaceholder(formData: FormData) {
+  await requireStaffOrAdmin();
   if (!(await isModuleEnabled("queue_cron"))) {
     throw new Error("module disabled");
   }

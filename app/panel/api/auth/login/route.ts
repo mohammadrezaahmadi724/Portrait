@@ -7,6 +7,7 @@ import {
   SESSION_COOKIE,
   createSessionToken,
   newSessionId,
+  sessionCookieOptions,
 } from "../../../../../lib/auth/session-cookie";
 import { isModuleEnabled } from "../../../../../lib/modules/registry";
 
@@ -52,12 +53,6 @@ export async function POST(request: Request) {
     );
   }
   const res = NextResponse.redirect(new URL("/panel", request.url), 302);
-  res.cookies.set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: 7 * 86400,
-  });
+  res.cookies.set(SESSION_COOKIE, token, sessionCookieOptions(7 * 86400));
   return res;
 }

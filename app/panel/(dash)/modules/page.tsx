@@ -10,7 +10,7 @@ export default async function ModulesPage() {
       <p className="panel-muted">
         خاموش = از منو/مسیر/صف حذف منطقی؛ جدول می‌ماند. ماژول‌های فروشگاه،
         پرداخت، کیف پول، تیکت، API شریک، توکن قالب، SpotPlayer، ربات، سیاست
-        قیمت — جای خالی و پیش‌فرض خاموش.
+        قیمت — جای خالی و پیش‌فرض خاموش. auth_temp از UI خاموش نمی‌شود.
       </p>
       <div className="panel-card">
         <table className="panel-table">
@@ -29,17 +29,21 @@ export default async function ModulesPage() {
                 <td>{m.label}</td>
                 <td>{String(m.enabled)}</td>
                 <td>
-                  <form action={toggleModule}>
-                    <input type="hidden" name="key" value={m.key} />
-                    <input
-                      type="hidden"
-                      name="enabled"
-                      value={String(!m.enabled)}
-                    />
-                    <button className="panel-btn" type="submit">
-                      {m.enabled ? "خاموش" : "روشن"}
-                    </button>
-                  </form>
+                  {m.key === "auth_temp" ? (
+                    <span className="panel-muted">قفل روشن</span>
+                  ) : (
+                    <form action={toggleModule}>
+                      <input type="hidden" name="key" value={m.key} />
+                      <input
+                        type="hidden"
+                        name="enabled"
+                        value={String(!m.enabled)}
+                      />
+                      <button className="panel-btn" type="submit">
+                        {m.enabled ? "خاموش" : "روشن"}
+                      </button>
+                    </form>
+                  )}
                 </td>
               </tr>
             ))}

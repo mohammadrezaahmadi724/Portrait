@@ -35,66 +35,70 @@ export default async function CmsPagesAdminPage() {
           ایجاد پیش‌نویس
         </button>
       </form>
-      <div className="panel-card">
-        <table className="panel-table">
-          <thead>
-            <tr>
-              <th>عنوان</th>
-              <th>slug</th>
-              <th>وضعیت</th>
-              <th>ترتیب</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={5} className="panel-muted">
-                  داده‌ای نیست.
-                </td>
-              </tr>
-            )}
-            {rows.map((p) => (
-              <tr key={p.id}>
-                <td>{p.title}</td>
-                <td>{p.slug}</td>
-                <td>{p.status}</td>
-                <td>{p.sortOrder}</td>
-                <td>
-                  <form action={updateCmsPage} style={{ display: "inline" }}>
-                    <input type="hidden" name="id" value={p.id} />
-                    <input type="hidden" name="title" value={p.title} />
-                    <input type="hidden" name="slug" value={p.slug} />
-                    <input type="hidden" name="bodyHtml" value={p.bodyHtml} />
-                    <input
-                      type="hidden"
-                      name="sortOrder"
-                      value={String(p.sortOrder)}
-                    />
-                    <button className="panel-btn" type="submit" disabled>
-                      ویرایش (فرم کامل بعداً)
-                    </button>
-                  </form>{" "}
-                  {p.status !== "published" && (
-                    <form action={approveCmsPage} style={{ display: "inline" }}>
-                      <input type="hidden" name="id" value={p.id} />
-                      <button className="panel-btn" type="submit" disabled={!db}>
-                        انتشار
-                      </button>
-                    </form>
-                  )}{" "}
-                  <form action={deleteCmsPage} style={{ display: "inline" }}>
-                    <input type="hidden" name="id" value={p.id} />
-                    <button className="panel-btn" type="submit" disabled={!db}>
-                      حذف
-                    </button>
-                  </form>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {rows.map((p) => (
+        <form key={p.id} className="panel-card" action={updateCmsPage}>
+          <h3>ویرایش: {p.title}</h3>
+          <p className="panel-muted">
+            وضعیت: {p.status} — id: {p.id}
+          </p>
+          <input type="hidden" name="id" value={p.id} />
+          <label className="panel-muted">عنوان</label>
+          <input
+            className="panel-input"
+            name="title"
+            defaultValue={p.title}
+            required
+          />
+          <label className="panel-muted">slug</label>
+          <input
+            className="panel-input"
+            name="slug"
+            defaultValue={p.slug}
+            required
+          />
+          <label className="panel-muted">ترتیب</label>
+          <input
+            className="panel-input"
+            name="sortOrder"
+            type="number"
+            defaultValue={p.sortOrder}
+          />
+          <label className="panel-muted">bodyHtml</label>
+          <textarea
+            className="panel-textarea"
+            name="bodyHtml"
+            rows={10}
+            defaultValue={p.bodyHtml}
+          />
+          <button className="panel-btn" type="submit" disabled={!db}>
+            ذخیرهٔ ویرایش
+          </button>
+        </form>
+      ))}
+      {rows.length > 0 && (
+        <div className="panel-card">
+          <h3>انتشار و حذف</h3>
+          {rows.map((p) => (
+            <div key={`actions-${p.id}`} style={{ marginBottom: "0.75rem" }}>
+              <span className="panel-muted">{p.title} — </span>
+              {p.status !== "published" && (
+                <form action={approveCmsPage} style={{ display: "inline" }}>
+                  <input type="hidden" name="id" value={p.id} />
+                  <button className="panel-btn" type="submit" disabled={!db}>
+                    انتشار (ادمین)
+                  </button>
+                </form>
+              )}{" "}
+              <form action={deleteCmsPage} style={{ display: "inline" }}>
+                <input type="hidden" name="id" value={p.id} />
+                <button className="panel-btn" type="submit" disabled={!db}>
+                  حذف
+                </button>
+              </form>
+            </div>
+          ))}
+        </div>
+      )}
     </>
   );
 }

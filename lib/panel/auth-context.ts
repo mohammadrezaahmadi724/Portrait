@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { getDb, isDatabaseConfigured } from "../../db/client";
 import { sessions, users } from "../../db/schema";
 import { readSessionFromCookies } from "../auth/session-cookie";
@@ -10,18 +10,28 @@ export async function getPanelUser() {
   }
   const db = getDb();
   if (!db) {
-    return { id: payload.uid, role: "admin" as const, email: "", displayName: null };
+    return null;
   }
+  const now = new Date();
   const row = await db
     .select({
       id: users.id,
       email: users.email,
       role: users.role,
       displayName: users.displayName,
+      isActive: users.isActive,
+      sessionId: sessions.id,
     })
     .from(users)
     .innerJoin(sessions, eq(sessions.userId, users.id))
-    .where(eq(sessions.id, payload.sid))
+    .where(
+      and(
+        eq(sessions.id, payload.sid),
+        eq(users.id, payload.uid),
+        eq(users.isActive, true),
+        gt(sessions.expiresAt, now)
+      )
+    )
     .limit(1);
   return row[0] ?? null;
 }
@@ -34,4 +44,12 @@ export function databaseStatusMessage(): string {
     return "SESSION_SECRET (حداقل ۱۶ کاراکتر) برای ورود موقت لازم است.";
   }
   return "";
+}
+
+export async function requireStaffOrAdmin() {
+  const user = await getPanelUser();
+  if (!user || (user.role !== "admin" && user.role !== "staff")) {
+    throw new Error("staff or admin required");
+  }
+  return user;
 }
