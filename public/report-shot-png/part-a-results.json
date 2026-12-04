@@ -1,0 +1,62 @@
+{
+  "results": [
+    {
+      "name": "1280-megamenu-services-open-alf3",
+      "file": "1280-megamenu-services-open-alf3.png",
+      "path": "D:\\had va bz1 bz2\\bz52Portrait\\Portrait\\public\\report-shot-png\\1280-megamenu-services-open-alf3.png",
+      "sha256": "4D2F5822C33D470BED61FA7ED068BA8D12B52933A42C2CC4FEDA74DC7EEDF1AB",
+      "url": "http://localhost:3000/",
+      "innerWidth": 1280,
+      "clientWidth": 1280,
+      "devicePixelRatio": 1,
+      "stickyHeader": null,
+      "filePx": {
+        "w": 1280,
+        "h": 720
+      },
+      "targetRect": {
+        "left": 15,
+        "top": 78.6875,
+        "right": 1265,
+        "bottom": 560.078125
+      },
+      "forbiddenOverlaps": [],
+      "labelRect": null
+    }
+  ],
+  "pagesState": {
+    "ok": false,
+    "quote": "",
+    "author": "",
+    "designation": "",
+    "rects": {}
+  },
+  "card4": {
+    "title": "فروش آنلاین AI",
+    "targetRect": {
+      "left": 320,
+      "top": -825.671875,
+      "right": 800,
+      "bottom": -119.484375
+    }
+  },
+  "svc": {
+    "icons": [
+      "محصول AI SaaS.",
+      "داده و هوشمندی.",
+      "فروش آنلاین AI.",
+      "مشاوره AI.",
+      "چت‌بات مجازی AI.",
+      "بازاریابی AI.",
+      "یادگیری ماشین.",
+      "ادغام AI."
+    ],
+    "l445": "بیشتر پروژه",
+    "targetRect": {
+      "left": 15,
+      "top": 78.6875,
+      "right": 1265,
+      "bottom": 560.078125
+    }
+  }
+}

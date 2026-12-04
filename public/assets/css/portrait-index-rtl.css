@@ -1,0 +1,209 @@
+/* Portrait index RTL + YekanBakhFaNum — overrides only */
+
+@font-face {
+  font-family: "Yekan Bakh FaNum VF";
+  src:
+    url("../fonts/yekanbakh/YekanBakhFaNum-VF.woff2") format("woff2"),
+    url("../fonts/yekanbakh/YekanBakhFaNum-VF.woff") format("woff");
+  font-weight: 100 950;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font-body: "Yekan Bakh FaNum VF", sans-serif;
+  --font-heading: "Yekan Bakh FaNum VF", sans-serif;
+}
+
+/* main.css ~3281–3360: submenu position, align, cascade */
+html[dir="rtl"] .main-menu > ul > li .submenu {
+  left: auto;
+  right: 0;
+  text-align: right;
+}
+
+html[dir="rtl"] .main-menu > ul > li .submenu > li > a {
+  transform: translateX(15px);
+}
+
+html[dir="rtl"] .main-menu > ul > li .submenu > li > a:after {
+  left: auto;
+  right: 0;
+}
+
+html[dir="rtl"] .main-menu > ul > li .submenu > li ul {
+  left: auto;
+  right: 100%;
+}
+
+html[dir="rtl"] .main-menu ul li.menu-last ul.submenu {
+  right: auto;
+  left: 0;
+}
+
+html[dir="rtl"] .main-menu ul li.menu-last ul.submenu ul {
+  right: auto;
+  left: -100%;
+}
+
+html[dir="rtl"] .main-menu ul li ul.submenu .menu-item-has-children > a span::after {
+  right: auto;
+  left: 15px;
+  transform: rotate(90deg);
+}
+
+/* main.css ~11182–11233: thm-btn / agency-btn */
+html[dir="rtl"] .thm-btn .arrow-icon svg {
+  left: auto;
+  right: 9px;
+}
+
+html[dir="rtl"] .thm-btn .arrow-icon svg:last-child {
+  transform: translate(30px, 30px);
+}
+
+html[dir="rtl"] .thm-btn:hover .arrow-icon svg:nth-child(1) {
+  transform: translate(-30px, -30px);
+}
+
+html[dir="rtl"] .agency-btn .text {
+  border-radius: 0 30px 30px 0;
+}
+
+html[dir="rtl"] .agency-btn .arrow {
+  border-radius: 30px 0 0 30px;
+}
+
+/* main.css ~2491–2512, 2513–2528: wow skew / clip */
+@keyframes xbSkewInRtl {
+  0% {
+    clip-path: inset(0 0 0 100%);
+    transform: translateX(-20px);
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    transform: translateX(0);
+  }
+}
+
+html[dir="rtl"] .wow.xb-anim-right,
+html[dir="rtl"] .wow.xb-anim-left {
+  animation-name: xbSkewInRtl;
+}
+
+html[dir="rtl"] .skewInImg img {
+  transform: scale(1.5) translate(-100px, 0);
+}
+
+html[dir="rtl"] .skewInImg.animated img {
+  transform: scale(1) translate(0, 0);
+}
+
+/* main.css ~2536–2540: AOS fade horizontal mirror */
+html[dir="rtl"] [data-aos="fade-right"] {
+  transform: translate(50px);
+}
+
+html[dir="rtl"] [data-aos="fade-left"] {
+  transform: translate(-50px);
+}
+
+/* main.css ~181–186: nice-select chevron */
+html[dir="rtl"] .nice-select::after {
+  right: auto;
+  left: 20px;
+}
+
+/* Swiper containers inherit document RTL */
+html[dir="rtl"] .swiper,
+html[dir="rtl"] .swiper-container {
+  direction: rtl;
+}
+
+/* main.css ~403–425 .ul_li_between: flex + space-between; DOM logo|menu|btn|hamburger → RTL mirror */
+html[dir="rtl"] .header-style--one .header__wrap.ul_li_between {
+  direction: rtl;
+}
+
+html[dir="rtl"] .header-style--one .main-menu > ul {
+  direction: rtl;
+}
+
+html[dir="rtl"] .xb-header-logo img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* main.css ~10732–10738, 10659–10662: hero scale-animation & icon margins */
+html[dir="rtl"] .hero-content .scale-animation {
+  transform: rotateX(20deg) translate3d(-85px, 304px, 418px) scaleZ(1.83);
+}
+
+html[dir="rtl"] .hero-content .scale-animation.animated {
+  transform: rotateX(0deg) translate3d(0, 0, 0) scaleZ(1);
+}
+
+html[dir="rtl"] .hero-content .title,
+html[dir="rtl"] .hero-content .sub-title {
+  text-align: right;
+  max-width: 100%;
+}
+
+html[dir="rtl"] .hero-style .hero-icon {
+  margin-left: 0;
+  margin-right: -38px;
+}
+
+/* Bootstrap .row inherits dir=rtl: col-lg-9 (text) right, col-lg-3 (icon) left — main.css ~10659–10662 margins mirrored */
+html[dir="rtl"] .hero-content {
+  overflow: visible;
+}
+
+html[dir="rtl"] .agency-btn .text {
+  white-space: nowrap;
+}
+
+/* main.css ~6149–6174: about-sec-title span positions */
+html[dir="rtl"] .about-sec-title .title span:nth-child(1) img {
+  left: auto;
+  right: -10px;
+}
+
+html[dir="rtl"] .about-sec-title .title span:nth-child(2) img {
+  left: auto;
+  right: 5px;
+}
+
+html[dir="rtl"] .about-sec-title .title span:nth-child(3) {
+  left: auto;
+  right: 20px;
+}
+
+/* main.css ~7166–7183: fea-sec-title span img */
+html[dir="rtl"] .fea-sec-title .title span img {
+  left: auto;
+  right: -48px;
+}
+
+@media (max-width: 767px) {
+  html[dir="rtl"] .fea-sec-title .title span img {
+    right: -48px;
+    top: -20px;
+  }
+}
+
+html[dir="rtl"] .hero-style .row.mt-55 {
+  direction: rtl;
+}
+
+html[dir="rtl"] .xb-footer-heading .mail {
+  direction: ltr;
+  display: inline-flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 8px;
+}
+
+html[dir="rtl"] .xb-header-mobile-search .search_field {
+  text-align: right;
+}

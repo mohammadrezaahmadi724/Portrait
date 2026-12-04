@@ -1,0 +1,97 @@
+{
+  "results": [
+    {
+      "name": "1280-megamenu-pages-open",
+      "file": "1280-megamenu-pages-open.png",
+      "sha256": "A497684DC0E27B34F6B34F6ACF5322E4A99B05441E943BE41221F5133F80D72F",
+      "metrics": {
+        "innerWidth": 1280,
+        "devicePixelRatio": 1,
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "stickyHeader": null
+      },
+      "filePx": { "w": 1280, "h": 720 },
+      "targetRect": {
+        "left": 0,
+        "top": 78.6875,
+        "right": 1280,
+        "bottom": 928.875
+      },
+      "labelRect": { "left": 1123.796875, "top": 4, "right": 1276, "bottom": 21 },
+      "labelOverlapForbidden": 0
+    },
+    {
+      "name": "1280-megamenu-pages-quote-author",
+      "file": "1280-megamenu-pages-quote-author.png",
+      "sha256": "345223F1D5E52FB60345EE5B4B6D3DE5D681B96CCD0B942208691522E55957A5",
+      "metrics": {
+        "innerWidth": 1280,
+        "devicePixelRatio": 1,
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "stickyHeader": null
+      },
+      "filePx": { "w": 1280, "h": 720 },
+      "targetRect": {
+        "left": 101,
+        "top": 109.6875,
+        "right": 426,
+        "bottom": 466.6875
+      },
+      "labelRect": { "left": 1077.0625, "top": 4, "right": 1276, "bottom": 21 },
+      "labelOverlapForbidden": 0,
+      "bttOverlapTarget": false,
+      "onPageQuote": "«به‌عنوان مدیرعامل Telligy، روی شفافیت، کارایی و نتیجه تمرکز کرده‌ام — ایده‌ها را بدون بازآفرینی چرخ به ارزش واقعی تبدیل می‌کنم.»",
+      "onPageAuthor": "Sebastian Patel",
+      "onPageDesignation": "مدیرعامل و رئیس هیئت‌مدیره، Portrait"
+    },
+    {
+      "name": "1280-megamenu-services-open",
+      "file": "1280-megamenu-services-open.png",
+      "sha256": "ABA1612B6C1ED0E9D149B784133E25FCC3218469AC050BB474814D47F9566465",
+      "metrics": {
+        "innerWidth": 1280,
+        "devicePixelRatio": 1,
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "stickyHeader": null
+      },
+      "filePx": { "w": 1280, "h": 720 },
+      "targetRect": {
+        "left": 0,
+        "top": 88.6875,
+        "right": 1280,
+        "bottom": 938.875
+      },
+      "labelRect": { "left": 1106.265625, "top": 4, "right": 1276, "bottom": 21 },
+      "labelOverlapForbidden": 0
+    },
+    {
+      "name": "1280-project-cta-button",
+      "file": "1280-project-cta-button.png",
+      "sha256": "503D99D30FA0CEC9F2EF197AB7D14F8FF6466A84E0931955B065E74CC04D1DEB",
+      "metrics": {
+        "innerWidth": 1280,
+        "devicePixelRatio": 1,
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "stickyHeader": null
+      },
+      "filePx": { "w": 1280, "h": 720 },
+      "targetRect": {
+        "left": 536.625,
+        "top": 330.328125,
+        "right": 743.375,
+        "bottom": 390.328125
+      },
+      "labelRect": { "left": 1129.640625, "top": 4, "right": 1276, "bottom": 21 },
+      "labelOverlapForbidden": 0,
+      "bttOverlapTarget": false
+    }
+  ],
+  "notSent": {
+    "1280-footer-bottom": "در حداکثر اسکرول، .xb-footer-bottom با top≈629px و دکمهٔ ثابت .xb-backtotop (top≈640) هم‌پوشانی دارد؛ بدون پنهان‌کردن دکمه قابل رفع نیست.",
+    "390-mobile-footer-bottom": "همان هم‌پوشانی back-to-top با نوار پایین فوتر."
+  }
+}
