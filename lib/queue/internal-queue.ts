@@ -6,6 +6,32 @@ const LOCK_TTL_MS = 5 * 60 * 1000;
 
 type ClaimedJobRow = typeof internalQueueJobs.$inferSelect;
 
+function mapClaimedQueueRow(raw: Record<string, unknown>): ClaimedJobRow {
+  const payload =
+    typeof raw.payload === "string"
+      ? (JSON.parse(raw.payload) as Record<string, unknown>)
+      : ((raw.payload as Record<string, unknown>) ?? {});
+  const parseDate = (v: unknown) => {
+    if (v == null) return null;
+    if (v instanceof Date) return v;
+    return new Date(String(v));
+  };
+  return {
+    id: String(raw.id),
+    jobType: String(raw.job_type ?? raw.jobType),
+    payload,
+    status: String(raw.status),
+    attempts: Number(raw.attempts ?? 0),
+    maxAttempts: Number(raw.max_attempts ?? raw.maxAttempts ?? 5),
+    lockedAt: parseDate(raw.locked_at ?? raw.lockedAt),
+    lockedBy: (raw.locked_by ?? raw.lockedBy ?? null) as string | null,
+    runAfter: parseDate(raw.run_after ?? raw.runAfter) ?? new Date(),
+    lastError: (raw.last_error ?? raw.lastError ?? null) as string | null,
+    createdAt: parseDate(raw.created_at ?? raw.createdAt) ?? new Date(),
+    updatedAt: parseDate(raw.updated_at ?? raw.updatedAt) ?? new Date(),
+  };
+}
+
 export async function enqueueJob(
   jobType: string,
   payload: Record<string, unknown> = {},
@@ -45,6 +71,7 @@ export async function claimNextJob(workerId: string): Promise<ClaimedJobRow | nu
           status = 'processing'
           AND locked_at IS NOT NULL
           AND locked_at <= ${staleLock}
+          AND attempts < max_attempts
         )
       )
       ORDER BY run_after ASC
@@ -63,8 +90,9 @@ export async function claimNextJob(workerId: string): Promise<ClaimedJobRow | nu
     RETURNING j.*
   `);
 
-  const rows = result as unknown as ClaimedJobRow[];
-  return rows[0] ?? null;
+  const rows = result as unknown as Record<string, unknown>[];
+  const first = rows[0];
+  return first ? mapClaimedQueueRow(first) : null;
 }
 
 export async function completeJob(id: string) {

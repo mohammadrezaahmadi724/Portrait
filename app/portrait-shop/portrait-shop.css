@@ -1,0 +1,54 @@
+/* Theme tokens aligned with public/assets/css/main.css :root */
+.portrait-shop {
+  --color-primary: #00ff97;
+  --color-secondary: #00020f;
+  --color-heading: #fff;
+  --color-body: #00020f;
+  --color-default: #414047;
+  --color-border: #cbcad3;
+  --color-white: #fff;
+  background: var(--color-body);
+  color: var(--color-white);
+  font-family: "DM Sans", sans-serif;
+  min-height: 100vh;
+  direction: rtl;
+}
+
+.portrait-shop a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.portrait-shop .shop-wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.portrait-shop .shop-card {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 1rem;
+  background: rgba(255, 255, 255, 0.03);
+  display: block;
+  color: inherit;
+}
+
+.portrait-shop .shop-card:hover {
+  border-color: var(--color-primary);
+}
+
+.portrait-shop .shop-muted {
+  color: var(--color-default);
+}
+
+.portrait-shop .shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.portrait-shop .shop-price {
+  color: var(--color-primary);
+  font-weight: 600;
+}

@@ -3,9 +3,11 @@ import { getDb } from "../../../../db/client";
 import { dailyReportRuns, serverLoadSnapshots } from "../../../../db/schema";
 import { guardPanelPage } from "../../../../lib/panel/page-access";
 import { enqueueDailyReportAction } from "./actions";
+import { persistServerLoadSnapshot } from "../../../../lib/metrics/server-load";
 
 export default async function ReportsPage() {
   await guardPanelPage("reports");
+  const liveMetrics = await persistServerLoadSnapshot();
   const db = getDb();
   const loads = db
     ? await db.select().from(serverLoadSnapshots).limit(1)
@@ -23,10 +25,10 @@ export default async function ReportsPage() {
       <h2 style={{ marginTop: 0 }}>گزارش و بار سرور</h2>
       <div className="panel-card">
         <h3>بار سرور</h3>
-        <p>
-          {loads[0]?.status ?? "not_measured_yet"}
-        </p>
-        <p className="panel-muted">هنوز سنجیده نشده — عدد ساختگی ثبت نشده.</p>
+        <p>{loads[0]?.status ?? "measured"}</p>
+        <pre style={{ fontSize: "0.75rem" }}>
+          {JSON.stringify(liveMetrics, null, 2)}
+        </pre>
       </div>
       <form className="panel-card" action={enqueueDailyReportAction}>
         <h3>گزارش روزانه (صف)</h3>
@@ -41,6 +43,35 @@ export default async function ReportsPage() {
         <h3>خروجی‌های ذخیره‌شده</h3>
         {reports.length === 0 && (
           <p className="panel-muted">داده‌ای نیست.</p>
+        )}
+        {reports[0] && (
+          <svg
+            width="320"
+            height="120"
+            viewBox="0 0 320 120"
+            role="img"
+            aria-label="نمودار کاربران جدید"
+          >
+            <rect width="320" height="120" fill="#fff" />
+            {(() => {
+              const roles = (reports[0].outputJson as { newUsersByRole?: { role: string; count: number }[] })
+                .newUsersByRole ?? [];
+              const max = Math.max(1, ...roles.map((r) => r.count));
+              return roles.map((r, i) => {
+                const h = (r.count / max) * 80;
+                return (
+                  <rect
+                    key={r.role}
+                    x={20 + i * 70}
+                    y={100 - h}
+                    width="40"
+                    height={h}
+                    fill="#000"
+                  />
+                );
+              });
+            })()}
+          </svg>
         )}
         <pre style={{ whiteSpace: "pre-wrap", fontSize: "0.8rem" }}>
           {reports.map((r) => JSON.stringify(r.outputJson, null, 2)).join("\n---\n")}

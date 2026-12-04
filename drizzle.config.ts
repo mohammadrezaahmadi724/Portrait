@@ -1,11 +1,9 @@
 import { defineConfig } from "drizzle-kit";
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) {
-  throw new Error(
-    "DATABASE_URL is required for drizzle-kit. Schema lives in db/schema; run generate only when DATABASE_URL is set."
-  );
-}
+/** drizzle-kit generate does not connect when only generating SQL; placeholder URL is enough. */
+const databaseUrl =
+  process.env.DATABASE_URL ??
+  "postgresql://portrait_generate:portrait_generate@127.0.0.1:5432/portrait_generate";
 
 export default defineConfig({
   schema: "./db/schema/index.ts",

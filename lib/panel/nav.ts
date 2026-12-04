@@ -13,5 +13,10 @@ export const PANEL_NAV: PanelNavItem[] = [
   { href: "/panel/users", label: "کاربران", moduleKey: "customers_staff" },
   { href: "/panel/reports", label: "گزارش و بار", moduleKey: "reports" },
   { href: "/panel/queue", label: "صف و اعلان", moduleKey: "queue_cron" },
+  { href: "/panel/store", label: "فروشگاه", moduleKey: "store" },
+  { href: "/panel/tickets", label: "تیکت", moduleKey: "tickets" },
+  { href: "/panel/partner", label: "API شریک", moduleKey: "partner_api" },
+  { href: "/panel/bots", label: "ربات/کانال", moduleKey: "messenger_bots" },
+  { href: "/panel/fulfillment", label: "تحویل", moduleKey: "store" },
   { href: "/panel/modules", label: "ماژول‌ها", moduleKey: "auth_temp" },
 ];
