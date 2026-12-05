@@ -37,7 +37,11 @@ export async function confirmEmailSubscriberWithDb(
   if (!db) return { ok: false as const, status: 503 as const };
   const rows = await db
     .update(subscribersTable)
-    .set({ status: "confirmed", confirmTokenHash: null })
+    .set({
+      status: "confirmed",
+      confirmTokenHash: null,
+      consentedAt: new Date(),
+    })
     .where(eq(confirmHashColumn as never, hash))
     .returning({ id: idColumn });
   if (!rows.length) return { ok: false as const, status: 404 as const };

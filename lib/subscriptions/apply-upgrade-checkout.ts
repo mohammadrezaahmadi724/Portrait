@@ -7,6 +7,31 @@ import {
   prorationToSnapshot,
 } from "./upgrade-proration";
 import { subscriptionCurrentPeriodPaidAmount } from "./period-paid-amount";
+import { isUpgradeProrationSnapshotStale } from "./upgrade-snapshot-age";
+
+export async function refreshUpgradeProrationIfStale(orderId: string, paymentCreatedAt: Date) {
+  const db = getDb();
+  if (!db) return;
+  const [order] = await db.select().from(shopOrders).where(eq(shopOrders.id, orderId)).limit(1);
+  if (!order || order.status !== "pending_payment") return;
+  const meta = order.metadata as { upgradeProration?: { computedAt?: string } };
+  const computedAt = meta.upgradeProration?.computedAt;
+  if (!computedAt || !isUpgradeProrationSnapshotStale(computedAt, paymentCreatedAt)) return;
+  const [item] = await db
+    .select()
+    .from(shopOrderItems)
+    .where(eq(shopOrderItems.orderId, orderId))
+    .limit(1);
+  if (!item) return;
+  const cfg = item.configJson as { upgradeApplied?: boolean };
+  await db
+    .update(shopOrderItems)
+    .set({
+      configJson: { ...(item.configJson as object), upgradeApplied: false },
+    })
+    .where(eq(shopOrderItems.id, item.id));
+  await applyUpgradeProrationToOrder(orderId);
+}
 
 export async function applyUpgradeProrationToOrder(orderId: string) {
   const db = getDb();
@@ -53,9 +78,10 @@ export async function applyUpgradeProrationToOrder(orderId: string) {
     .limit(1);
   if (!plan) throw new OrderEngineError("invalid_plan", "plan not found", 400);
 
+  const periodStart = sub.currentPeriodStart ?? sub.startedAt;
   const now = new Date();
   const pr = computeUpgradeProration({
-    periodStart: sub.startedAt,
+    periodStart,
     periodEnd: sub.endsAt,
     paidAmount,
     targetPrice: plan.priceAmount,
@@ -65,7 +91,7 @@ export async function applyUpgradeProrationToOrder(orderId: string) {
     throw new OrderEngineError("invalid", "error" in pr ? pr.error : "proration failed", 400);
   }
   const snapshot = prorationToSnapshot(sub.id, {
-    periodStart: sub.startedAt,
+    periodStart,
     periodEnd: sub.endsAt,
     paidAmount,
     targetPrice: plan.priceAmount,

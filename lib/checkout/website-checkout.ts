@@ -105,7 +105,9 @@ export async function checkoutFromWebsite(input: {
   if (order.created && line.lineTotalIrr !== order.order.totalAmount && !refreshed[0]?.metadata) {
       throw new OrderEngineError("pricing_changed", "pricing mismatch", 409);
     }
-    return payOrRedirect(user.id, order.order.id, total, input.paymentMethod);
+    redirect(
+      `/portrait-shop/upgrade-review?orderId=${encodeURIComponent(order.order.id)}`
+    );
   }
 
   const order = await createOrderIdempotent({
@@ -212,6 +214,21 @@ export async function payOrRedirect(
     .select({ c: sql<number>`count(*)::int` })
     .from(shopPayments)
     .where(eq(shopPayments.orderId, orderId));
+  const meta = order.metadata as { upgradeProration?: { computedAt?: string } };
+  if (meta.upgradeProration?.computedAt) {
+    const { refreshUpgradeProrationIfStale } = await import(
+      "../subscriptions/apply-upgrade-checkout"
+    );
+    await refreshUpgradeProrationIfStale(orderId, new Date());
+    const refreshed = await db
+      .select()
+      .from(shopOrders)
+      .where(eq(shopOrders.id, orderId))
+      .limit(1);
+    if (refreshed[0] && refreshed[0].totalAmount !== amount) {
+      amount = refreshed[0].totalAmount;
+    }
+  }
   const attemptNo = Number(counted[0]?.c ?? 0) + 1;
   const callbackUrl = `${getSiteUrl()}/api/payments/callback/zarinpal`;
   const init = await zarinpalGateway.initiate({

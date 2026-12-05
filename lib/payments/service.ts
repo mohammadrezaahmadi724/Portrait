@@ -11,7 +11,7 @@ import type {
   FinalizePaymentResult,
   ZarinpalCallbackResult,
 } from "./types";
-import { enqueuePostOrderPaidInTx } from "./post-order-enqueue";
+import { completePaidOrderInTx } from "./complete-paid-order-in-tx";
 import { ZARINPAL_OPEN_PAYMENT_STATUSES } from "./zarinpal-open-statuses";
 import { notifyPanelUser } from "../notifications/in-app";
 
@@ -62,17 +62,6 @@ export async function recordPaymentInit(input: {
   return row;
 }
 
-async function markOrderPaidInTx(tx: PortraitDbTx, orderId: string) {
-  const [updated] = await tx
-    .update(shopOrders)
-    .set({ status: "paid", updatedAt: new Date() })
-    .where(
-      and(eq(shopOrders.id, orderId), eq(shopOrders.status, "pending_payment"))
-    )
-    .returning();
-  return updated ?? null;
-}
-
 async function refundRequiredForCancelledOrder(
   tx: PortraitDbTx,
   paymentId: string,
@@ -115,33 +104,25 @@ export async function finalizeVerifiedPaymentInTx(
   if (!order) {
     return { ok: false, status: 404, error: "order not found" };
   }
-  if (order.status === "pending_payment") {
-    const paid = await markOrderPaidInTx(tx, payment.orderId);
-    if (paid) {
-      await enqueuePostOrderPaidInTx(tx, payment.orderId);
-      if (order.userId) {
-        await notifyPanelUser({
-          userId: order.userId,
-          kind: "payment_verified",
-          title: "پرداخت موفق",
-          body: `سفارش ${payment.orderId} با موفقیت پرداخت شد.`,
-        });
-      }
+  const completed = await completePaidOrderInTx(tx, payment);
+  if (completed.ok === false) {
+    if (completed.refundRequired) {
+      return { ok: false, status: completed.status, error: completed.error };
     }
-    return { ok: true, duplicate: !paid, orderId: payment.orderId };
+    if (order.status === "cancelled") {
+      await refundRequiredForCancelledOrder(tx, payment.id, payment.orderId);
+    }
+    return { ok: false, status: completed.status, error: completed.error };
   }
-  if (
-    order.status === "paid" ||
-    order.status === "fulfillment" ||
-    order.status === "completed"
-  ) {
-    return { ok: true, duplicate: true, orderId: payment.orderId };
+  if (!completed.duplicate && order.userId) {
+    await notifyPanelUser({
+      userId: order.userId,
+      kind: "payment_verified",
+      title: "پرداخت موفق",
+      body: `سفارش ${payment.orderId} با موفقیت پرداخت شد.`,
+    });
   }
-  if (order.status === "cancelled") {
-    await refundRequiredForCancelledOrder(tx, payment.id, payment.orderId);
-    return { ok: false, status: 409, error: "order cancelled" };
-  }
-  return { ok: false, status: 409, error: "order not payable" };
+  return { ok: true, duplicate: completed.duplicate, orderId: payment.orderId };
 }
 
 export async function handleZarinpalCallback(input: {
@@ -281,32 +262,41 @@ export async function handleZarinpalCallback(input: {
       }
       return { ok: false as const, status: 409, error: "already processed" };
     }
-    const paid = await markOrderPaidInTx(tx, payment.orderId);
-    if (!paid) {
+    const completed = await completePaidOrderInTx(tx, verified);
+    if (completed.ok === false) {
+      if (completed.refundRequired) {
+        return {
+          ok: false as const,
+          status: completed.status,
+          error: completed.error,
+        };
+      }
       const orderNow = await tx
         .select()
         .from(shopOrders)
         .where(eq(shopOrders.id, payment.orderId))
         .limit(1);
-      const st = orderNow[0]?.status;
-      if (st === "cancelled") {
+      if (orderNow[0]?.status === "cancelled") {
         await refundRequiredForCancelledOrder(tx, payment.id, payment.orderId);
-        return { ok: false as const, status: 409, error: "order cancelled" };
       }
-      if (st === "paid" || st === "fulfillment" || st === "completed") {
-        return {
-          ok: true as const,
-          duplicate: true,
-          orderId: payment.orderId,
-          refId: verifiedRef,
-        };
-      }
-    } else {
-      await enqueuePostOrderPaidInTx(tx, payment.orderId);
+      return { ok: false as const, status: completed.status, error: completed.error };
+    }
+  const orderBefore = await tx
+    .select()
+    .from(shopOrders)
+    .where(eq(shopOrders.id, payment.orderId))
+    .limit(1);
+  if (!completed.duplicate && orderBefore[0]?.userId) {
+      await notifyPanelUser({
+        userId: orderBefore[0].userId!,
+        kind: "payment_verified",
+        title: "پرداخت موفق",
+        body: `سفارش ${payment.orderId} با موفقیت پرداخت شد.`,
+      });
     }
     return {
       ok: true as const,
-      duplicate: !paid,
+      duplicate: completed.duplicate,
       orderId: payment.orderId,
       refId: verifiedRef,
     };

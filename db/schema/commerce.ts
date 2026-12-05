@@ -126,6 +126,7 @@ export const shopSubscriptions = pgTable(
       () => shopOrderItems.id
     ),
     startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    currentPeriodStart: timestamp("current_period_start", { withTimezone: true }),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     status: text("status").notNull().default("active"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

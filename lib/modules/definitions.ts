@@ -170,6 +170,12 @@ export const PORTRAIT_MODULE_DEFINITIONS: ModuleDefinition[] = [
     defaultEnabled: false,
   },
   {
+    key: "email_transactional",
+    label: "ایمیل تراکنشی",
+    description: "رسید، تأیید اشتراک؛ مستقل از مارکتینگ.",
+    defaultEnabled: false,
+  },
+  {
     key: "ops_dashboard",
     label: "داشبورد عملیات",
     description: "صف، outbox، jobهای failed.",

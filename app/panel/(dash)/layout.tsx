@@ -10,7 +10,7 @@ export default async function PanelDashLayout({
 }: {
   children: ReactNode;
 }) {
-  const user = await guardPanelPage("customers_staff");
+  const user = await guardPanelPage("auth_temp");
 
   const dbNote = databaseStatusMessage();
   const modules = await listModules();

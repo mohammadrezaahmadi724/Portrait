@@ -36,6 +36,7 @@ export async function createSubscriptionForOrderItem(input: {
         planId: input.planId,
         sourceOrderItemId: input.sourceOrderItemId,
         startedAt: started,
+        currentPeriodStart: started,
         endsAt: ends,
         status: "active",
       })
@@ -138,14 +139,52 @@ export async function renewSubscriptionInTx(tx: PortraitDbTx, subscriptionId: st
   const now = new Date();
   const base = sub.endsAt > now && sub.status === "active" ? sub.endsAt : now;
   const ends = new Date(base.getTime() + durationDays * 86400000);
+  const periodStart = sub.status === "active" && sub.endsAt > now ? now : now;
   const [updated] = await tx
     .update(shopSubscriptions)
     .set({
       startedAt: sub.status === "active" ? sub.startedAt : now,
+      currentPeriodStart: periodStart,
       endsAt: ends,
       status: "active",
     })
     .where(eq(shopSubscriptions.id, subscriptionId))
+    .returning();
+  return updated;
+}
+
+export async function upgradeSubscriptionPlanInTx(
+  tx: PortraitDbTx,
+  input: { subscriptionId: string; targetPlanId: string; userId: string }
+) {
+  const subs = await tx
+    .select()
+    .from(shopSubscriptions)
+    .where(
+      and(
+        eq(shopSubscriptions.id, input.subscriptionId),
+        eq(shopSubscriptions.userId, input.userId)
+      )
+    )
+    .limit(1);
+  if (!subs[0]) {
+    throw new OrderEngineError("not_found", "subscription not found", 404);
+  }
+  const plan = await tx
+    .select()
+    .from(shopPlans)
+    .where(eq(shopPlans.id, input.targetPlanId))
+    .limit(1);
+  if (!plan[0]) {
+    throw new OrderEngineError("invalid_plan", "plan not found", 400);
+  }
+  if (plan[0].productId !== subs[0].productId) {
+    throw new OrderEngineError("invalid_plan", "target plan wrong product", 400);
+  }
+  const [updated] = await tx
+    .update(shopSubscriptions)
+    .set({ planId: input.targetPlanId })
+    .where(eq(shopSubscriptions.id, input.subscriptionId))
     .returning();
   return updated;
 }

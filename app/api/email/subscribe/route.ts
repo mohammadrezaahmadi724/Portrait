@@ -6,6 +6,20 @@ import { emailSubscribers } from "../../../../db/schema";
 import { isModuleEnabled } from "../../../../lib/modules/registry";
 import { enqueueEmailOutbox } from "../../../../lib/email/enqueue-outbox";
 import { getSiteUrl } from "../../../../lib/site-url";
+import { isValidEmailAddress } from "../../../../lib/email/email-address";
+import { storedUnsubscribeHashForSubscriber } from "../../../../lib/email/unsubscribe-token";
+import {
+  checkIpRateLimit,
+  checkScopedRateLimit,
+} from "../../../../lib/rate-limit/ip-bucket";
+import { isTrustProxyEnabled, clientIpFromRequest } from "../../../../lib/http/client-ip";
+
+function confirmTtlHours(): number | null {
+  const raw = process.env.EMAIL_CONFIRM_TOKEN_TTL_HOURS?.trim();
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
 
 export async function POST(request: Request) {
   if (!(await isModuleEnabled("email_marketing"))) {
@@ -16,15 +30,29 @@ export async function POST(request: Request) {
     .trim()
     .toLowerCase()
     .slice(0, 320);
-  if (!email || !email.includes("@")) {
+  if (!isValidEmailAddress(email)) {
     return NextResponse.json({ error: "invalid email" }, { status: 400 });
+  }
+  const domain = email.split("@")[1] ?? "unknown";
+  if (!(await checkScopedRateLimit(`email_sub:${domain}`, "email_subscribe_domain", 30))) {
+    return NextResponse.json({ error: "rate limit" }, { status: 429 });
+  }
+  const sessScope = request.headers.get("cookie")?.includes("portrait_session")
+    ? "known"
+    : "anon";
+  if (!(await checkScopedRateLimit(`email_sub_sess:${sessScope}`, "email_subscribe_sess", 20))) {
+    return NextResponse.json({ error: "rate limit" }, { status: 429 });
+  }
+  if (isTrustProxyEnabled()) {
+    const ip = clientIpFromRequest(request);
+    if (!(await checkIpRateLimit(`email_sub_ip:${ip}`, 15))) {
+      return NextResponse.json({ error: "rate limit" }, { status: 429 });
+    }
   }
   const db = getDb();
   if (!db) return NextResponse.json({ error: "no db" }, { status: 503 });
   const confirmRaw = randomBytes(24).toString("hex");
-  const unsubRaw = randomBytes(24).toString("hex");
   const confirmHash = createHash("sha256").update(confirmRaw).digest("hex");
-  const unsubHash = createHash("sha256").update(unsubRaw).digest("hex");
   const existing = await db
     .select()
     .from(emailSubscribers)
@@ -33,34 +61,60 @@ export async function POST(request: Request) {
   if (existing[0]?.status === "confirmed") {
     return NextResponse.json({ ok: true, message: "already subscribed" });
   }
+  const ttl = confirmTtlHours();
+  const confirmExpiresAt =
+    ttl != null ? new Date(Date.now() + ttl * 3600_000) : undefined;
+  let subscriberId: string;
   if (existing[0]) {
+    subscriberId = existing[0].id;
+    const unsubHash = storedUnsubscribeHashForSubscriber(subscriberId, email);
+    const recentKey = `email-confirm:${confirmHash}`;
     await db
       .update(emailSubscribers)
       .set({
         status: "pending",
         confirmTokenHash: confirmHash,
-        unsubscribeTokenHash: unsubHash,
+        ...(unsubHash ? { unsubscribeTokenHash: unsubHash } : {}),
         consentSource: "api_subscribe",
-        consentedAt: new Date(),
+        consentedAt: null,
       })
       .where(eq(emailSubscribers.id, existing[0].id));
+    await enqueueEmailOutbox({
+      kind: "transactional",
+      toEmail: email,
+      subject: "تأیید اشتراک ایمیل",
+      bodyText: `برای تأیید اشتراک باز کنید: ${getSiteUrl()}/api/email/confirm?token=${confirmRaw}`,
+      idempotencyKey: recentKey,
+    });
   } else {
-    await db.insert(emailSubscribers).values({
-      email,
-      status: "pending",
-      confirmTokenHash: confirmHash,
-      unsubscribeTokenHash: unsubHash,
-      consentSource: "api_subscribe",
-      consentedAt: new Date(),
+    const placeholderHash = createHash("sha256").update(`pending:${confirmHash}`).digest("hex");
+    const [row] = await db
+      .insert(emailSubscribers)
+      .values({
+        email,
+        status: "pending",
+        confirmTokenHash: confirmHash,
+        unsubscribeTokenHash: placeholderHash,
+        consentSource: "api_subscribe",
+      })
+      .returning();
+    subscriberId = row.id;
+    const unsubHash = storedUnsubscribeHashForSubscriber(subscriberId, email);
+    if (unsubHash) {
+      await db
+        .update(emailSubscribers)
+        .set({ unsubscribeTokenHash: unsubHash })
+        .where(eq(emailSubscribers.id, subscriberId));
+    }
+    await enqueueEmailOutbox({
+      kind: "transactional",
+      toEmail: email,
+      subject: "تأیید اشتراک ایمیل",
+      bodyText: `برای تأیید اشتراک باز کنید: ${getSiteUrl()}/api/email/confirm?token=${confirmRaw}${
+        confirmExpiresAt ? `\n(انقضا: ${confirmExpiresAt.toISOString()})` : ""
+      }`,
+      idempotencyKey: `email-confirm:${confirmHash}`,
     });
   }
-  const confirmUrl = `${getSiteUrl()}/api/email/confirm?token=${confirmRaw}`;
-  await enqueueEmailOutbox({
-    kind: "transactional",
-    toEmail: email,
-    subject: "تأیید اشتراک ایمیل",
-    bodyText: `برای تأیید اشتراک باز کنید: ${confirmUrl}`,
-    idempotencyKey: `email-confirm:${confirmHash}`,
-  });
   return NextResponse.json({ ok: true });
 }

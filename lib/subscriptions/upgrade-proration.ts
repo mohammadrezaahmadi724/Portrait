@@ -37,22 +37,11 @@ export function computeUpgradeProration(input: UpgradeProrationInput): UpgradePr
   let remainingSeconds = Math.floor((endMs - nowMs) / 1000);
   if (remainingSeconds < 0) remainingSeconds = 0;
   if (remainingSeconds > totalSeconds) remainingSeconds = totalSeconds;
-  if (remainingSeconds === 0) {
-    return {
-      ok: true,
-      remainingSeconds: 0,
-      totalSeconds,
-      credit: BigInt(0),
-      targetPrice: input.targetPrice,
-      charge: BigInt(0),
-      creditExcess: BigInt(0),
-    };
-  }
 
-  const credit = halfUpDivide(
-    input.paidAmount * BigInt(remainingSeconds),
-    BigInt(totalSeconds)
-  );
+  const credit =
+    remainingSeconds === 0
+      ? BigInt(0)
+      : halfUpDivide(input.paidAmount * BigInt(remainingSeconds), BigInt(totalSeconds));
   const targetPrice = input.targetPrice;
   let charge = targetPrice - credit;
   let creditExcess = BigInt(0);

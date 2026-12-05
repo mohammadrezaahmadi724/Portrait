@@ -51,9 +51,6 @@ export async function runPostOrderPaid(orderId: string) {
     return { ok: true, message: "skipped status" };
   }
 
-  const { enqueueOrderReceiptNotifications } = await import("./order-receipt-notify");
-  await enqueueOrderReceiptNotifications(orderId);
-
   const meta = order.metadata as { kind?: string };
   if (meta.kind === "wallet_topup") {
     try {
@@ -125,32 +122,15 @@ export async function runPostOrderPaid(orderId: string) {
         await renewSubscriptionInTx(tx, cfg.renewSubscriptionId!);
       });
     } else if (cfg.upgradeSubscriptionId && cfg.targetPlanId) {
-      const { validateUpgradePaymentBeforeFulfill } = await import(
-        "../subscriptions/validate-upgrade-payment"
-      );
-      const pays = await db
-        .select()
-        .from(shopPayments)
-        .where(eq(shopPayments.orderId, orderId));
-      const verified = pays.find((p) => p.status === "verified");
-      if (verified) {
-        const v = await db.transaction((tx) =>
-          validateUpgradePaymentBeforeFulfill(tx, orderId, verified.amount)
-        );
-        if (v === "refund_required") {
-          await db
-            .update(shopPayments)
-            .set({ status: "refund_required", lastError: "upgrade validation failed" })
-            .where(eq(shopPayments.id, verified.id));
-          continue;
-        }
+      const orderMeta = order.metadata as { upgradeCompleted?: boolean };
+      if (!orderMeta.upgradeCompleted) {
+        await upgradeSubscriptionPlanAfterPayment({
+          subscriptionId: cfg.upgradeSubscriptionId,
+          targetPlanId: cfg.targetPlanId,
+          paidOrderId: orderId,
+          userId: order.userId,
+        });
       }
-      await upgradeSubscriptionPlanAfterPayment({
-        subscriptionId: cfg.upgradeSubscriptionId,
-        targetPlanId: cfg.targetPlanId,
-        paidOrderId: orderId,
-        userId: order.userId,
-      });
     } else if (cfg.productType === "subscription" && item.productId) {
       await createSubscriptionForOrderItem({
         userId: order.userId,

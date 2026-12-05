@@ -7,6 +7,7 @@ import { getSiteUrl } from "../site-url";
 
 const MAX_ATTEMPTS = 8;
 const BATCH = 15;
+const LEASE_MS = 5 * 60_000;
 
 function backoffMs(attempts: number) {
   const base = Math.min(3600_000, 60_000 * 2 ** Math.max(0, attempts - 1));
@@ -14,22 +15,32 @@ function backoffMs(attempts: number) {
 }
 
 export async function runEmailOutboxBatch(limit = BATCH) {
-  if (!(await isModuleEnabled("email_marketing"))) {
+  const marketingOn = await isModuleEnabled("email_marketing");
+  const transactionalOn = await isModuleEnabled("email_transactional");
+  if (!marketingOn && !transactionalOn) {
     return { ok: false as const, message: "module disabled" };
   }
   const db = getDb();
   if (!db) return { ok: false as const, message: "no db" };
   const now = new Date();
+  const leaseUntil = new Date(now.getTime() + LEASE_MS);
   const picked = await db.execute(sql`
     WITH picked AS (
       SELECT id FROM email_outbox
-      WHERE status = 'pending' AND run_after <= ${now}
+      WHERE (
+        (status = 'pending' AND run_after <= ${now})
+        OR (status = 'sending' AND locked_until IS NOT NULL AND locked_until <= ${now})
+      )
       ORDER BY created_at ASC
       FOR UPDATE SKIP LOCKED
       LIMIT ${limit}
     )
     UPDATE email_outbox AS e
-    SET attempts = e.attempts + 1, updated_at = ${now}
+    SET
+      status = 'sending',
+      attempts = e.attempts + 1,
+      locked_until = ${leaseUntil},
+      updated_at = ${now}
     FROM picked
     WHERE e.id = picked.id
     RETURNING e.*
@@ -41,8 +52,27 @@ export async function runEmailOutboxBatch(limit = BATCH) {
     if (row.attempts > MAX_ATTEMPTS) {
       await db
         .update(emailOutbox)
-        .set({ status: "failed", lastError: "max attempts", updatedAt: new Date() })
+        .set({ status: "failed", lastError: "max attempts", lockedUntil: null, updatedAt: new Date() })
         .where(eq(emailOutbox.id, row.id));
+      continue;
+    }
+    const kindOn =
+      row.kind === "marketing"
+        ? marketingOn
+        : row.kind === "transactional"
+          ? transactionalOn
+          : false;
+    if (!kindOn) {
+      await db
+        .update(emailOutbox)
+        .set({
+          status: "skipped",
+          lastError: "module disabled for kind",
+          lockedUntil: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(emailOutbox.id, row.id));
+      skipped += 1;
       continue;
     }
     if (process.env.EMAIL_SEND_ENABLED !== "true" || !process.env.SMTP_URL?.trim()) {
@@ -51,6 +81,7 @@ export async function runEmailOutboxBatch(limit = BATCH) {
         .set({
           status: "skipped",
           lastError: "skipped: driver نیازمند تصمیم",
+          lockedUntil: null,
           updatedAt: new Date(),
         })
         .where(eq(emailOutbox.id, row.id));
@@ -69,6 +100,7 @@ export async function runEmailOutboxBatch(limit = BATCH) {
           .set({
             status: "failed",
             lastError: "marketing missing unsubscribe url",
+            lockedUntil: null,
             updatedAt: new Date(),
           })
           .where(eq(emailOutbox.id, row.id));
@@ -91,7 +123,7 @@ export async function runEmailOutboxBatch(limit = BATCH) {
     if (result.ok) {
       await db
         .update(emailOutbox)
-        .set({ status: "sent", lastError: null, updatedAt: new Date() })
+        .set({ status: "sent", lastError: null, lockedUntil: null, updatedAt: new Date() })
         .where(eq(emailOutbox.id, row.id));
       sent += 1;
     } else {
@@ -102,6 +134,7 @@ export async function runEmailOutboxBatch(limit = BATCH) {
           status: row.attempts >= MAX_ATTEMPTS ? "failed" : "pending",
           lastError: result.error,
           runAfter: next,
+          lockedUntil: null,
           updatedAt: new Date(),
         })
         .where(eq(emailOutbox.id, row.id));

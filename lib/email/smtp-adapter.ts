@@ -1,6 +1,7 @@
 import nodemailer from "nodemailer";
 import { isModuleEnabled } from "../modules/registry";
 import { listUnsubscribeHeaders } from "./list-unsubscribe-headers";
+import { isValidEmailAddress, sanitizeEmailHeaders } from "./email-address";
 
 export { listUnsubscribeHeaders };
 
@@ -19,7 +20,10 @@ function getTransport(): nodemailer.Transporter | null {
     return null;
   }
   try {
-    cachedTransport = nodemailer.createTransport(url);
+    cachedTransport = nodemailer.createTransport(url, {
+      disableFileAccess: true,
+      disableUrlAccess: true,
+    });
   } catch {
     cachedTransport = null;
   }
@@ -30,28 +34,43 @@ export function resetSmtpTransportCacheForTests() {
   cachedTransport = undefined;
 }
 
+async function sendModuleOk(kind: "marketing" | "transactional"): Promise<boolean> {
+  if (kind === "marketing") return isModuleEnabled("email_marketing");
+  return isModuleEnabled("email_transactional");
+}
+
 export async function sendEmailViaSmtp(input: {
   to: string;
   subject: string;
   bodyText: string;
   headers?: Record<string, string>;
+  moduleKind: "marketing" | "transactional";
 }): Promise<{ ok: true; messageId?: string } | { ok: false; error: string }> {
-  if (!(await isModuleEnabled("email_marketing"))) {
+  if (!(await sendModuleOk(input.moduleKind))) {
     return { ok: false, error: "module disabled" };
   }
   if (process.env.EMAIL_SEND_ENABLED !== "true") {
     return { ok: false, error: "EMAIL_SEND_ENABLED not true" };
   }
+  if (!isValidEmailAddress(input.to)) {
+    return { ok: false, error: "invalid recipient" };
+  }
+  const from = process.env.EMAIL_FROM?.trim();
+  if (!from) {
+    return { ok: false, error: "EMAIL_FROM not set" };
+  }
   const transport = getTransport();
   if (!transport) {
     return { ok: false, error: "SMTP_URL invalid or missing" };
   }
+  const headers = sanitizeEmailHeaders(input.headers);
   try {
     const info = await transport.sendMail({
+      from,
       to: input.to,
-      subject: input.subject,
+      subject: sanitizeEmailHeaders({ s: input.subject })?.s ?? input.subject,
       text: input.bodyText,
-      headers: input.headers,
+      headers,
     });
     return { ok: true, messageId: info.messageId };
   } catch (e) {
@@ -67,7 +86,7 @@ export async function sendEmailTransactional(input: {
   bodyText: string;
   headers?: Record<string, string>;
 }) {
-  return sendEmailViaSmtp(input);
+  return sendEmailViaSmtp({ ...input, moduleKind: "transactional" });
 }
 
 /** بازاریابی — با List-Unsubscribe اختیاری */
@@ -83,5 +102,6 @@ export async function sendEmailMarketing(input: {
     subject: input.subject,
     bodyText: input.bodyText,
     headers,
+    moduleKind: "marketing",
   });
 }

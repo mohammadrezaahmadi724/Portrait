@@ -18,8 +18,8 @@ test("upgrade proration cases", async () => {
     now: mid,
   });
   assert.equal(half.ok, true);
-  assert.ok(half.credit > BigInt(0));
-  assert.ok(half.charge < target);
+  assert.equal(half.credit, BigInt(1500000));
+  assert.equal(half.charge, BigInt(4500000));
 
   const atStart = computeUpgradeProration({
     periodStart: start,
@@ -37,7 +37,18 @@ test("upgrade proration cases", async () => {
     targetPrice: target,
     now: end,
   });
-  assert.equal(atEnd.ok && atEnd.charge, BigInt(0));
+  assert.equal(atEnd.ok && atEnd.credit, BigInt(0));
+  assert.equal(atEnd.ok && atEnd.charge, target);
+
+  const halfUp = computeUpgradeProration({
+    periodStart: new Date("2025-01-01T00:00:00.000Z"),
+    periodEnd: new Date("2025-01-03T00:00:00.000Z"),
+    paidAmount: BigInt(5),
+    targetPrice: BigInt(10),
+    now: new Date("2025-01-02T12:00:00.000Z"),
+  });
+  assert.equal(halfUp.ok && halfUp.credit, BigInt(1));
+  assert.equal(halfUp.ok && halfUp.charge, BigInt(9));
 
   const excess = computeUpgradeProration({
     periodStart: start,
