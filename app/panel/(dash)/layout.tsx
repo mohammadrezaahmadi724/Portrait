@@ -1,25 +1,16 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { PANEL_NAV } from "../../../lib/panel/nav";
 import { listModules } from "../../../lib/modules/registry";
-import {
-  databaseStatusMessage,
-  getPanelUser,
-} from "../../../lib/panel/auth-context";
+import { databaseStatusMessage } from "../../../lib/panel/auth-context";
+import { guardPanelPage } from "../../../lib/panel/page-access";
 
 export default async function PanelDashLayout({
   children,
 }: {
   children: ReactNode;
 }) {
-  const user = await getPanelUser();
-  if (!user) {
-    redirect("/panel/login");
-  }
-  if (user.role === "customer") {
-    redirect("/panel/account");
-  }
+  const user = await guardPanelPage("customers_staff");
 
   const dbNote = databaseStatusMessage();
   const modules = await listModules();

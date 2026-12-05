@@ -38,6 +38,7 @@ export const smsOutbox = pgTable(
     providerStatus: text("provider_status"),
     lastError: text("last_error"),
     attempts: integer("attempts").notNull().default(0),
+    runAfter: timestamp("run_after", { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

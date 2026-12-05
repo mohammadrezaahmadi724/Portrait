@@ -170,6 +170,12 @@ export const PORTRAIT_MODULE_DEFINITIONS: ModuleDefinition[] = [
     defaultEnabled: false,
   },
   {
+    key: "ops_dashboard",
+    label: "داشبورد عملیات",
+    description: "صف، outbox، jobهای failed.",
+    defaultEnabled: false,
+  },
+  {
     key: "audit_log",
     label: "ممیزی و خروجی CSV",
     description: "نمایشگر audit و export ادمین.",

@@ -74,6 +74,25 @@ export default async function CustomerOrderDetailPage({
         <p>
           <strong>ثبت:</strong> {formatTehranFa(order.createdAt)}
         </p>
+        {(() => {
+          const snap = (order.metadata as { upgradeProration?: Record<string, string> })
+            ?.upgradeProration;
+          if (!snap?.charge) return null;
+          return (
+            <section className="panel-muted" style={{ marginTop: "1rem" }}>
+              <h3 style={{ marginTop: 0 }}>ارتقای اشتراک</h3>
+              <p>قیمت پلن هدف: {snap.targetPrice} ریال</p>
+              <p>اعتبار باقی‌مانده دوره: {snap.credit} ریال</p>
+              <p>مبلغ قابل پرداخت: {snap.charge} ریال</p>
+              {snap.creditExcess && snap.creditExcess !== "0" && (
+                <p>مازاد اعتبار (نیازمند تصمیم): {snap.creditExcess} ریال</p>
+              )}
+              {snap.computedAt && (
+                <p>محاسبه: {formatTehranFa(new Date(snap.computedAt))}</p>
+              )}
+            </section>
+          );
+        })()}
         {order.pricingFxRateIrrPerUsd && (
           <p className="panel-muted">
             نرخ ثبت‌شده: {order.pricingFxRateIrrPerUsd} ریال/USD — جمع USD:{" "}

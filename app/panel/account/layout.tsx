@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { CUSTOMER_NAV } from "../../../lib/panel/customer-nav";
 import { guardCustomerPortal } from "../../../lib/panel/customer-access";
 import { countUnreadNotifications } from "../../../lib/notifications/unread-count";
-import { getPanelUser } from "../../../lib/panel/auth-context";
 import { PortraitAccountShell } from "../../../lib/portrait-chrome/account-shell";
 import "./account-portrait.css";
 
@@ -13,13 +12,6 @@ export default async function CustomerPortalLayout({
 }: {
   children: ReactNode;
 }) {
-  const user = await getPanelUser();
-  if (!user) {
-    redirect("/panel/login");
-  }
-  if (user.role !== "customer") {
-    redirect("/panel");
-  }
   const portalUser = await guardCustomerPortal("customer_portal");
   const unread = await countUnreadNotifications(portalUser.id);
 

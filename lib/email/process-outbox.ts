@@ -1,0 +1,111 @@
+import { sql, eq } from "drizzle-orm";
+import { getDb } from "../../db/client";
+import { emailOutbox } from "../../db/schema";
+import { isModuleEnabled } from "../modules/registry";
+import { sendEmailMarketing, sendEmailTransactional } from "./smtp-adapter";
+import { getSiteUrl } from "../site-url";
+
+const MAX_ATTEMPTS = 8;
+const BATCH = 15;
+
+function backoffMs(attempts: number) {
+  const base = Math.min(3600_000, 60_000 * 2 ** Math.max(0, attempts - 1));
+  return base;
+}
+
+export async function runEmailOutboxBatch(limit = BATCH) {
+  if (!(await isModuleEnabled("email_marketing"))) {
+    return { ok: false as const, message: "module disabled" };
+  }
+  const db = getDb();
+  if (!db) return { ok: false as const, message: "no db" };
+  const now = new Date();
+  const picked = await db.execute(sql`
+    WITH picked AS (
+      SELECT id FROM email_outbox
+      WHERE status = 'pending' AND run_after <= ${now}
+      ORDER BY created_at ASC
+      FOR UPDATE SKIP LOCKED
+      LIMIT ${limit}
+    )
+    UPDATE email_outbox AS e
+    SET attempts = e.attempts + 1, updated_at = ${now}
+    FROM picked
+    WHERE e.id = picked.id
+    RETURNING e.*
+  `);
+  const rows = picked as unknown as (typeof emailOutbox.$inferSelect)[];
+  let sent = 0;
+  let skipped = 0;
+  for (const row of rows) {
+    if (row.attempts > MAX_ATTEMPTS) {
+      await db
+        .update(emailOutbox)
+        .set({ status: "failed", lastError: "max attempts", updatedAt: new Date() })
+        .where(eq(emailOutbox.id, row.id));
+      continue;
+    }
+    if (process.env.EMAIL_SEND_ENABLED !== "true" || !process.env.SMTP_URL?.trim()) {
+      await db
+        .update(emailOutbox)
+        .set({
+          status: "skipped",
+          lastError: "skipped: driver نیازمند تصمیم",
+          updatedAt: new Date(),
+        })
+        .where(eq(emailOutbox.id, row.id));
+      skipped += 1;
+      continue;
+    }
+    const headers = row.headersJson as Record<string, string>;
+    let result;
+    if (row.kind === "marketing") {
+      const unsub =
+        headers["List-Unsubscribe"]?.replace(/^<|>$/g, "") ??
+        `${getSiteUrl()}/api/email/unsubscribe`;
+      if (!unsub.includes("token=")) {
+        await db
+          .update(emailOutbox)
+          .set({
+            status: "failed",
+            lastError: "marketing missing unsubscribe url",
+            updatedAt: new Date(),
+          })
+          .where(eq(emailOutbox.id, row.id));
+        continue;
+      }
+      result = await sendEmailMarketing({
+        to: row.toEmail,
+        subject: row.subject,
+        bodyText: row.bodyText,
+        unsubscribeUrl: unsub,
+      });
+    } else {
+      result = await sendEmailTransactional({
+        to: row.toEmail,
+        subject: row.subject,
+        bodyText: row.bodyText,
+        headers,
+      });
+    }
+    if (result.ok) {
+      await db
+        .update(emailOutbox)
+        .set({ status: "sent", lastError: null, updatedAt: new Date() })
+        .where(eq(emailOutbox.id, row.id));
+      sent += 1;
+    } else {
+      const next = new Date(Date.now() + backoffMs(row.attempts));
+      await db
+        .update(emailOutbox)
+        .set({
+          status: row.attempts >= MAX_ATTEMPTS ? "failed" : "pending",
+          lastError: result.error,
+          runAfter: next,
+          updatedAt: new Date(),
+        })
+        .where(eq(emailOutbox.id, row.id));
+    }
+  }
+  return { ok: true as const, message: `sent=${sent} skipped=${skipped}` };
+}

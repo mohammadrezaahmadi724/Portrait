@@ -50,6 +50,13 @@
       "when": 1796430849133,
       "tag": "0006_small_the_order",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796431795089,
+      "tag": "0007_wet_silver_fox",
+      "breakpoints": true
     }
   ]
 }

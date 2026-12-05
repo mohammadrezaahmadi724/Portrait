@@ -1,23 +1,32 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
-function bodyAfterExport(src, exportName) {
-  const start = src.indexOf(`export async function ${exportName}`);
-  assert.ok(start > 0, exportName);
-  const end = src.indexOf("\nexport ", start + 1);
-  return src.slice(start, end > 0 ? end : undefined);
-}
-
-test("guardPanelPage checks module before user", () => {
-  const src = readFileSync(join(process.cwd(), "lib/panel/page-access.ts"), "utf8");
-  const body = bodyAfterExport(src, "guardPanelPage");
-  assert.ok(body.indexOf("isModuleEnabled") < body.indexOf("getPanelUser"));
+test("panel access checks module before user", async () => {
+  const { evaluatePanelPageAccess } = await import("../lib/panel/page-access-eval.ts");
+  let userCalled = false;
+  const out = await evaluatePanelPageAccess("store", {
+    isModuleEnabled: async () => false,
+    getPanelUser: async () => {
+      userCalled = true;
+      return { id: "1", role: "admin", email: "a@b.c", displayName: null };
+    },
+  });
+  assert.equal(out.ok, false);
+  assert.equal(out.reason, "module_disabled");
+  assert.equal(userCalled, false);
 });
 
-test("guardCustomerPortal checks module before user", () => {
-  const src = readFileSync(join(process.cwd(), "lib/panel/customer-access.ts"), "utf8");
-  const body = bodyAfterExport(src, "guardCustomerPortal");
-  assert.ok(body.indexOf("isModuleEnabled") < body.indexOf("getPanelUser"));
+test("customer portal module before user", async () => {
+  const { evaluateCustomerPortalAccess } = await import("../lib/panel/page-access-eval.ts");
+  let userCalled = false;
+  const out = await evaluateCustomerPortalAccess("customer_portal", {
+    isModuleEnabled: async () => true,
+    getPanelUser: async () => {
+      userCalled = true;
+      return null;
+    },
+  });
+  assert.equal(out.ok, false);
+  assert.equal(out.reason, "unauthenticated");
+  assert.equal(userCalled, true);
 });

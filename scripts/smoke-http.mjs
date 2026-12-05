@@ -9,6 +9,11 @@ const baselinePath =
   path.join(process.cwd(), "scripts/data/hash-baseline.json");
 const HASH_PATHS = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
 
+const MODULE_OFF = [
+  ["/api/email/subscribe", 403, "POST"],
+  ["/api/email/unsubscribe?token=x", 403, "GET"],
+];
+
 const STATUS_EXPECT = [
   ["/panel", 307, "GET"],
   ["/payment-required", 402, "GET"],
@@ -33,6 +38,20 @@ for (const [path, expHash, expBytes] of HASH_PATHS) {
   const h = await sha(buf);
   if (h !== expHash || buf.length !== expBytes || res.status !== 200) {
     console.error(`HASH FAIL ${path}: status=${res.status} sha=${h} bytes=${buf.length}`);
+    failed++;
+  }
+}
+
+for (const [path, code, method] of MODULE_OFF) {
+  const res = await fetch(BASE + path, {
+    method,
+    redirect: "manual",
+    headers: method === "POST" ? { "Content-Type": "application/json" } : undefined,
+    body: method === "POST" ? "{}" : undefined,
+  });
+  const ok = res.status === code || (code === 403 && (res.status === 400 || res.status === 503));
+  if (!ok) {
+    console.error(`STATUS FAIL ${method} ${path}: got ${res.status} want ${code}`);
     failed++;
   }
 }

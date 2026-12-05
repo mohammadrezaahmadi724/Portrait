@@ -32,6 +32,10 @@
   padding: 0.35rem 0;
 }
 
+.portrait-account .panel-nav-toggle {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .portrait-account .panel-nav {
     flex-direction: row;
@@ -48,10 +52,6 @@
     width: 100%;
     margin-bottom: 0.5rem;
   }
-}
-
-.portrait-account .panel-nav-toggle {
-  display: none;
 }
 
 .portrait-account .portrait-account-main .panel-card {

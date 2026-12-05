@@ -51,6 +51,9 @@ async function evaluateSchedule(
   if (schedule.forcedClosed) {
     return { open: false, reason: "forced_closed" };
   }
+  if (schedule.scheduleClosedByWeekly) {
+    return { open: false, reason: "schedule_closed" };
+  }
   const weekly = (schedule.weeklyJson ?? {}) as WeeklyJson;
   const { dayKey, minutes } = tehranClock(now);
   const windows = weekly[dayKey] ?? [];
@@ -87,6 +90,18 @@ export async function assertShopAcceptsOrdersInTx(tx: PortraitDbTx, now = new Da
   const gate = await evaluateSchedule(rows[0], now);
   if (!gate.open) {
     throw new OrderEngineError("shop_closed", gate.reason ?? "shop closed", 403);
+  }
+}
+
+export async function setScheduleClosedByWeekly(closed: boolean) {
+  const db = getDb();
+  if (!db) return;
+  const rows = await db.select().from(shopSchedules).limit(1);
+  if (rows[0]) {
+    await db
+      .update(shopSchedules)
+      .set({ scheduleClosedByWeekly: closed, updatedAt: new Date() })
+      .where(eq(shopSchedules.id, rows[0].id));
   }
 }
 

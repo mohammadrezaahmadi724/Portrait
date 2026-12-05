@@ -1,0 +1,93 @@
+import { and, eq } from "drizzle-orm";
+import { getDb } from "../../db/client";
+import { shopOrderItems, shopOrders, shopPlans, shopSubscriptions } from "../../db/schema";
+import { OrderEngineError } from "../store/order-errors";
+import {
+  computeUpgradeProration,
+  prorationToSnapshot,
+} from "./upgrade-proration";
+import { subscriptionCurrentPeriodPaidAmount } from "./period-paid-amount";
+
+export async function applyUpgradeProrationToOrder(orderId: string) {
+  const db = getDb();
+  if (!db) throw new OrderEngineError("no_database", "no db", 503);
+  const [order] = await db.select().from(shopOrders).where(eq(shopOrders.id, orderId)).limit(1);
+  if (!order) throw new OrderEngineError("not_found", "order not found", 404);
+  const [item] = await db
+    .select()
+    .from(shopOrderItems)
+    .where(eq(shopOrderItems.orderId, orderId))
+    .limit(1);
+  if (!item) return;
+  const cfg = item.configJson as {
+    upgradeSubscriptionId?: string;
+    targetPlanId?: string;
+    upgradeApplied?: boolean;
+  };
+  if (!cfg.upgradeSubscriptionId || !cfg.targetPlanId || cfg.upgradeApplied) return;
+
+  const [sub] = await db
+    .select()
+    .from(shopSubscriptions)
+    .where(
+      and(
+        eq(shopSubscriptions.id, cfg.upgradeSubscriptionId),
+        eq(shopSubscriptions.userId, order.userId!)
+      )
+    )
+    .limit(1);
+  if (!sub || sub.status !== "active") {
+    throw new OrderEngineError("invalid", "subscription not active", 400);
+  }
+  const meta = order.metadata as { upgradeCompleted?: boolean };
+  if (meta.upgradeCompleted) return;
+
+  const paidAmount = await subscriptionCurrentPeriodPaidAmount(db, sub.id);
+  if (paidAmount == null) {
+    throw new OrderEngineError("invalid", "period payment unknown", 400);
+  }
+  const [plan] = await db
+    .select()
+    .from(shopPlans)
+    .where(eq(shopPlans.id, cfg.targetPlanId))
+    .limit(1);
+  if (!plan) throw new OrderEngineError("invalid_plan", "plan not found", 400);
+
+  const now = new Date();
+  const pr = computeUpgradeProration({
+    periodStart: sub.startedAt,
+    periodEnd: sub.endsAt,
+    paidAmount,
+    targetPrice: plan.priceAmount,
+    now,
+  });
+  if (!pr.ok) {
+    throw new OrderEngineError("invalid", "error" in pr ? pr.error : "proration failed", 400);
+  }
+  const snapshot = prorationToSnapshot(sub.id, {
+    periodStart: sub.startedAt,
+    periodEnd: sub.endsAt,
+    paidAmount,
+    targetPrice: plan.priceAmount,
+    now,
+  }, pr);
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(shopOrders)
+      .set({
+        totalAmount: pr.charge,
+        metadata: { ...((order.metadata as object) ?? {}), upgradeProration: snapshot },
+        updatedAt: new Date(),
+      })
+      .where(eq(shopOrders.id, orderId));
+    await tx
+      .update(shopOrderItems)
+      .set({
+        unitPrice: pr.charge,
+        lineTotal: pr.charge,
+        configJson: { ...cfg, upgradeApplied: true, upgradeProration: snapshot },
+      })
+      .where(eq(shopOrderItems.id, item.id));
+  });
+}

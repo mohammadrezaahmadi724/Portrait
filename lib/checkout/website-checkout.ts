@@ -19,6 +19,7 @@ import {
 } from "../wallet/topup-order";
 import { shopPlans } from "../../db/schema";
 import { resolveOrderLine } from "../store/pricing-resolve";
+import { applyUpgradeProrationToOrder } from "../subscriptions/apply-upgrade-checkout";
 
 export async function checkoutFromWebsite(input: {
   productId?: string;
@@ -95,10 +96,16 @@ export async function checkoutFromWebsite(input: {
       ],
       idempotencyKey: `checkout-${user.id}-${nonce}`,
     });
-    if (order.created && line.lineTotalIrr !== order.order.totalAmount) {
+    await applyUpgradeProrationToOrder(order.order.id);
+    const db2 = getDb();
+    const refreshed = db2
+      ? await db2.select().from(shopOrders).where(eq(shopOrders.id, order.order.id)).limit(1)
+      : [];
+    const total = refreshed[0]?.totalAmount ?? order.order.totalAmount;
+  if (order.created && line.lineTotalIrr !== order.order.totalAmount && !refreshed[0]?.metadata) {
       throw new OrderEngineError("pricing_changed", "pricing mismatch", 409);
     }
-    return payOrRedirect(user.id, order.order.id, order.order.totalAmount, input.paymentMethod);
+    return payOrRedirect(user.id, order.order.id, total, input.paymentMethod);
   }
 
   const order = await createOrderIdempotent({

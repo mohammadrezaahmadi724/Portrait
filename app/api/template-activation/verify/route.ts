@@ -7,7 +7,6 @@ import {
 } from "../../../../lib/rate-limit/ip-bucket";
 import { isTrustProxyEnabled } from "../../../../lib/http/client-ip";
 import { readSessionFromCookies } from "../../../../lib/auth/session-cookie";
-import { ensureAnonymousSessionCookie } from "../../../../lib/auth/anonymous-session";
 
 export async function POST(request: Request) {
   const parsed = await parseJsonBody<{
@@ -25,11 +24,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ valid: false, reason: "invalid" }, { status: 400 });
   }
   const panelSession = await readSessionFromCookies();
-  const anonId = panelSession?.sid ?? (await ensureAnonymousSessionCookie());
+  const { readAnonymousSessionId } = await import("../../../../lib/auth/anonymous-session");
+  const anonId = panelSession?.sid ?? (await readAnonymousSessionId());
   if (!anonId) {
     return NextResponse.json({ valid: false, reason: "session required" }, { status: 403 });
   }
-  const scope = `dom:${domain}:sess:${anonId}`;
+  const domainScope = `dom:${domain}`;
+  if (!(await checkScopedRateLimit(domainScope, "template_verify_domain", 120))) {
+    return NextResponse.json({ valid: false, reason: "rate limit" }, { status: 429 });
+  }
+  const scope = `${domainScope}:sess:${anonId}`;
   const scopedOk = await checkScopedRateLimit(scope, "template_verify", 30);
   if (!scopedOk) {
     return NextResponse.json({ valid: false, reason: "rate limit" }, { status: 429 });

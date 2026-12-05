@@ -13,7 +13,7 @@ import {
   checkUserRateLimit,
 } from "../../../../lib/rate-limit/ip-bucket";
 import { isTrustProxyEnabled } from "../../../../lib/http/client-ip";
-import { ensureAnonymousSessionCookie } from "../../../../lib/auth/anonymous-session";
+import { readAnonymousSessionId } from "../../../../lib/auth/anonymous-session";
 
 export async function submitServiceRequest(formData: FormData) {
   if (!(await isModuleEnabled("request_engine"))) {
@@ -25,7 +25,7 @@ export async function submitServiceRequest(formData: FormData) {
       throw new Error("rate limit");
     }
   } else {
-    const anon = await ensureAnonymousSessionCookie();
+    const anon = await readAnonymousSessionId();
     if (!anon) {
       throw new Error("session required");
     }

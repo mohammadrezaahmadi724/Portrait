@@ -1,27 +1,26 @@
-import { createHash } from "crypto";
-import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "../../../../db/client";
-import { emailSubscribers } from "../../../../db/schema";
 import { isModuleEnabled } from "../../../../lib/modules/registry";
+import { unsubscribeByTokenHash } from "../../../../lib/email/subscriber-token";
 
 export async function POST(request: Request) {
   if (!(await isModuleEnabled("email_marketing"))) {
     return NextResponse.json({ error: "module disabled" }, { status: 403 });
   }
+  const token = new URL(request.url).searchParams.get("token")?.trim() ?? "";
+  if (!token) return NextResponse.json({ error: "invalid" }, { status: 400 });
   const form = await request.formData().catch(() => null);
-  const token =
-    (form && String(form.get("List-Unsubscribe") ?? "")) ||
-    (await request.json().catch(() => ({}))).token;
-  const raw = String(token ?? "").trim();
-  if (!raw) return NextResponse.json({ error: "invalid" }, { status: 400 });
-  const hash = createHash("sha256").update(raw).digest("hex");
-  const db = getDb();
-  if (!db) return NextResponse.json({ error: "no db" }, { status: 503 });
-  await db
-    .update(emailSubscribers)
-    .set({ status: "unsubscribed" })
-    .where(eq(emailSubscribers.unsubscribeTokenHash, hash));
+  if (form) {
+    if (String(form.get("List-Unsubscribe") ?? "") !== "One-Click") {
+      return NextResponse.json({ error: "invalid one-click body" }, { status: 400 });
+    }
+  } else {
+    const json = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    if (String(json["List-Unsubscribe"] ?? "") !== "One-Click") {
+      return NextResponse.json({ error: "invalid one-click body" }, { status: 400 });
+    }
+  }
+  const out = await unsubscribeByTokenHash(token);
+  if (!out.ok) return NextResponse.json({ error: "no db" }, { status: 503 });
   return NextResponse.json({ ok: true });
 }
 
@@ -31,12 +30,14 @@ export async function GET(request: Request) {
   }
   const token = new URL(request.url).searchParams.get("token") ?? "";
   if (!token) return new NextResponse("invalid", { status: 400 });
-  await POST(
-    new Request(request.url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token }),
-    })
-  );
-  return new NextResponse("انصراف ثبت شد.", { status: 200 });
+  const html = `<!DOCTYPE html><html lang="fa"><head><meta charset="utf-8"><title>انصراف ایمیل</title></head><body>
+<p>برای لغو اشتراک ایمیل، تأیید کنید.</p>
+<form method="post" action="/api/email/unsubscribe?token=${encodeURIComponent(token)}">
+<input type="hidden" name="List-Unsubscribe" value="One-Click" />
+<button type="submit">تأیید انصراف</button>
+</form></body></html>`;
+  return new NextResponse(html, {
+    status: 200,
+    headers: { "Content-Type": "text/html; charset=utf-8" },
+  });
 }

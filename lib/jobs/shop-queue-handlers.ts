@@ -76,7 +76,11 @@ export async function runShopOpenPriceCheck(): Promise<{ ok: boolean; message: s
   if (sched[0]) {
     await db
       .update(shopSchedules)
-      .set({ forcedClosed: false, updatedAt: new Date() })
+      .set({
+        scheduleClosedByWeekly: false,
+        forcedClosed: false,
+        updatedAt: new Date(),
+      })
       .where(eq(shopSchedules.id, sched[0].id));
   }
   await db.insert(shopScheduleLog).values({ event: "opened", detail: "price check ok" });

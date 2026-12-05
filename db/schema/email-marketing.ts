@@ -6,6 +6,7 @@ import {
   jsonb,
   uniqueIndex,
   index,
+  integer,
 } from "drizzle-orm/pg-core";
 
 export const emailSubscribers = pgTable(
@@ -16,6 +17,7 @@ export const emailSubscribers = pgTable(
     status: text("status").notNull().default("pending"),
     consentSource: text("consent_source"),
     consentedAt: timestamp("consented_at", { withTimezone: true }),
+    confirmTokenHash: text("confirm_token_hash"),
     unsubscribeTokenHash: text("unsubscribe_token_hash").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -35,6 +37,10 @@ export const emailOutbox = pgTable(
     headersJson: jsonb("headers_json").notNull().default({}),
     idempotencyKey: text("idempotency_key"),
     status: text("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    runAfter: timestamp("run_after", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({

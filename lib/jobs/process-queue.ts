@@ -38,6 +38,7 @@ const JOB_MODULES: Record<string, string> = {
   telegram_processed_updates_cleanup: "messenger_bots",
   partner_webhook_deliver: "partner_webhooks",
   sms_outbox_process: "sms",
+  email_outbox_process: "email_marketing",
   manual_refund_queue: "payments",
   sms_credit_stop_alert: "sms",
 };
@@ -144,6 +145,9 @@ export async function processQueueBatch(workerId: string, limit = 5) {
           results.push({ id: job.id, jobType: job.jobType, ok: false });
           continue;
         }
+      } else if (job.jobType === "email_outbox_process") {
+        const { runEmailOutboxBatch } = await import("../email/process-outbox");
+        await runEmailOutboxBatch();
       } else if (job.jobType === "sms_outbox_process") {
         const { runSmsOutboxBatch } = await import("./sms-process-outbox");
         await runSmsOutboxBatch();

@@ -26,6 +26,7 @@ export async function ensureRecurringJobs() {
   );
   await enqueueShopWeeklyTehranOpenCheck(SHOP_OPEN_PRICE_CHECK_JOB, windowKey("shop_weekly_tehran", hour));
   await enqueueJob("sms_outbox_process", {}, new Date(), windowKey("sms_outbox", hour));
+  await enqueueJob("email_outbox_process", {}, new Date(), windowKey("email_outbox", hour));
 }
 
 export { TELEGRAM_UPDATES_CLEANUP };

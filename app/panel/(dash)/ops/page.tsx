@@ -10,7 +10,7 @@ import { PORTRAIT_MODULE_DEFINITIONS } from "../../../../lib/modules/definitions
 import { isModuleEnabled } from "../../../../lib/modules/registry";
 
 export default async function OpsHealthPage() {
-  await guardPanelPage("reports");
+  await guardPanelPage("ops_dashboard");
   const db = getDb();
   if (!db) {
     return <p className="panel-muted">DATABASE_URL تنظیم نشده است.</p>;

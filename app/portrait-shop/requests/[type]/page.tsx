@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { REQUEST_TYPES, type ServiceRequestType } from "../../../../lib/store/constants";
 import { isModuleEnabled } from "../../../../lib/modules/registry";
+import { ensureAnonymousSessionCookie } from "../../../../lib/auth/anonymous-session";
 import { submitServiceRequest } from "./actions";
 
 const LABELS: Record<ServiceRequestType, string> = {
@@ -14,6 +15,7 @@ export default async function ServiceRequestPage({
   params: Promise<{ type: string }>;
 }) {
   if (!(await isModuleEnabled("request_engine"))) notFound();
+  await ensureAnonymousSessionCookie();
   const { type } = await params;
   if (!REQUEST_TYPES.includes(type as ServiceRequestType)) notFound();
   const rt = type as ServiceRequestType;

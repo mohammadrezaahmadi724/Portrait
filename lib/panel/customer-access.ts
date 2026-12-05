@@ -1,19 +1,19 @@
 import { notFound, redirect } from "next/navigation";
 import { getPanelUser } from "./auth-context";
 import { isModuleEnabled } from "../modules/registry";
+import { evaluateCustomerPortalAccess } from "./page-access-eval";
 
 export async function guardCustomerPortal(moduleKey: string) {
-  if (!(await isModuleEnabled(moduleKey))) {
-    notFound();
-  }
-  const user = await getPanelUser();
-  if (!user) {
-    redirect("/panel/login");
-  }
-  if (user.role !== "customer") {
+  const out = await evaluateCustomerPortalAccess(moduleKey, {
+    isModuleEnabled,
+    getPanelUser,
+  });
+  if (!out.ok) {
+    if (out.ok === false && out.reason === "module_disabled") notFound();
+    if (out.ok === false && out.reason === "unauthenticated") redirect("/panel/login");
     redirect("/panel");
   }
-  return user;
+  return out.user;
 }
 
 export async function guardCustomerPortalAction(moduleKey: string) {

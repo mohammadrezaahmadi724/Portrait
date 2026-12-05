@@ -77,6 +77,9 @@ export const shopSchedules = pgTable("shop_schedules", {
   timezone: text("timezone").notNull().default("Asia/Tehran"),
   weeklyJson: jsonb("weekly_json").notNull().default({}),
   forcedClosed: boolean("forced_closed").notNull().default(false),
+  scheduleClosedByWeekly: boolean("schedule_closed_by_weekly")
+    .notNull()
+    .default(false),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

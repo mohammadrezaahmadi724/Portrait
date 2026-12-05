@@ -1,24 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-
-test("reconcile candidates include expired", async () => {
+test("reconcile includes expired status", async () => {
   const { ZARINPAL_OPEN_PAYMENT_STATUSES } = await import(
     "../lib/payments/zarinpal-open-statuses.ts"
   );
   assert.ok(ZARINPAL_OPEN_PAYMENT_STATUSES.includes("expired"));
 });
 
-test("payment-reconcile-verify uses ZARINPAL_OPEN_PAYMENT_STATUSES in source", () => {
-  const src = fs.readFileSync(
-    path.join(root, "lib/payments/payment-reconcile-verify.ts"),
-    "utf8"
-  );
-  assert.match(src, /zarinpalReconcileCandidateStatuses/);
-  assert.match(src, /ZARINPAL_OPEN_PAYMENT_STATUSES/);
-  assert.match(src, /inArray\(shopPayments\.status, zarinpalReconcileCandidateStatuses\(\)\)/);
+test("isPaymentTooOldForReconcile", async () => {
+  const { isPaymentTooOldForReconcile } = await import("../lib/payments/reconcile-age.ts");
+  const now = new Date("2025-06-01T12:00:00.000Z");
+  const old = new Date("2025-05-01T12:00:00.000Z");
+  const recent = new Date("2025-06-01T11:00:00.000Z");
+  assert.equal(isPaymentTooOldForReconcile(old, now, 24), true);
+  assert.equal(isPaymentTooOldForReconcile(recent, now, 24), false);
+  assert.equal(isPaymentTooOldForReconcile(old, now, null), false);
 });
