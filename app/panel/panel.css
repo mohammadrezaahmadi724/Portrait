@@ -8,10 +8,15 @@
 }
 
 .panel-sidebar {
-  width: 240px;
+  width: 260px;
   border-left: 1px solid #2a2a2a;
   padding: 1.25rem 1rem;
   background: #111;
+  max-height: 100vh;
+  overflow-y: auto;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
 }
 
 .panel-sidebar h1 {
@@ -35,6 +40,25 @@
 .panel-nav a[data-active="true"] {
   background: #1f1f1f;
   color: #fff;
+}
+
+.panel-nav-grouped {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.panel-nav-section-title {
+  margin: 0 0 0.35rem;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6a6a6a;
+  font-weight: 600;
+}
+
+.panel-nav-section .panel-nav-section-title + a {
+  margin-top: 0;
 }
 
 .panel-main {
