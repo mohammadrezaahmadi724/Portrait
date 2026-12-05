@@ -2,11 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
-import {
-  applyLoginFailureBackoff,
-  checkLoginRateLimits,
-  isLoginFailureVolumeExceeded,
-} from "../../lib/auth/login-rate-limit";
+import { applyLoginFailureBackoff, checkLoginRateLimits } from "../../lib/auth/login-rate-limit";
 import { createSessionForEmailPassword } from "../../lib/auth/login-credentials";
 import { sanitizeLoginNextPath } from "../../lib/auth/validate-login-next";
 import { getDb } from "../../db/client";
@@ -18,7 +14,7 @@ export async function loginPublicAction(formData: FormData) {
   }
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
-  if (!(await checkLoginRateLimits(email)) || (await isLoginFailureVolumeExceeded())) {
+  if (!(await checkLoginRateLimits(email))) {
     redirect("/login?error=rate");
   }
   const next = String(formData.get("next") ?? "/panel");

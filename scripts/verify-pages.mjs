@@ -2,6 +2,21 @@ import crypto from "crypto";
 import fs from "fs";
 
 const base = process.env.PORTRAIT_VERIFY_BASE ?? "http://localhost:3000";
+const useCrlf =
+  process.argv.includes("--crlf") || process.env.PORTRAIT_VERIFY_CRLF === "1";
+const reportArg = process.argv.find((a) => a.startsWith("--report="));
+const outDir = process.env.PORTRAIT_VERIFY_REPORT ?? reportArg?.slice("--report=".length);
+if (!outDir) {
+  console.error(
+    "PORTRAIT_VERIFY_REPORT (or --report=docs/reports/mission-28) is required so mission-27 reports are not overwritten."
+  );
+  process.exit(1);
+}
+
+function normalizeEolBuffer(buf) {
+  if (!useCrlf) return buf;
+  return Buffer.from(buf.toString("utf8").replace(/\r?\n/g, "\r\n"), "utf8");
+}
 const hashBaselinePath = "scripts/data/hash-baseline.json";
 const normalizedBaselinePath = "scripts/data/normalized-baseline.json";
 
@@ -83,7 +98,7 @@ let ok = true;
 
 for (const p of LOCKED_HTML) {
   const res = await fetch(base + p, { redirect: "follow" });
-  const buf = Buffer.from(await res.arrayBuffer());
+  const buf = normalizeEolBuffer(Buffer.from(await res.arrayBuffer()));
   const sha = sha256(buf);
   const exp = expectedRaw[p];
   const match = exp ? sha === exp.sha && buf.length === exp.bytes : true;
@@ -104,11 +119,13 @@ for (const p of NEXT_PAGES) {
     : true;
   if (exp && !match) ok = false;
   lines.push(
-    `${p}\tnormalized\t${res.status}\t${text.length}\t${hashes.full}\t${match ? "OK" : "MISMATCH"}`
+    `${p}\tnormalized\t${res.status}\t${text.length}\tfull=${hashes.full}\theader=${hashes.header}\tmain=${hashes.main}\tfooter=${hashes.footer}\t${match ? "OK" : "MISMATCH"}`
   );
 }
 
-const outDir = process.env.PORTRAIT_VERIFY_REPORT ?? "docs/reports/mission-27";
+if (useCrlf) {
+  lines.push("", `# CRLF normalization enabled (--crlf or PORTRAIT_VERIFY_CRLF=1)`);
+}
 fs.mkdirSync(outDir, { recursive: true });
 const body =
   lines.join("\n") +

@@ -11,17 +11,22 @@ import { parsePublishedSiteContact, SITE_CONTACT_FIELD_LIMITS } from "../../../.
 import { afterSiteSettingsSaved } from "../../../../lib/site-settings/load-contact";
 import { validateSiteContactInput } from "../../../../lib/site-settings/validate";
 
-function trimInput(formData: FormData) {
+function rawInput(formData: FormData) {
   return {
-    email: String(formData.get("email") ?? "").trim().slice(0, SITE_CONTACT_FIELD_LIMITS.MAX_EMAIL),
-    address: String(formData.get("address") ?? "").trim().slice(0, SITE_CONTACT_FIELD_LIMITS.MAX_ADDRESS),
-    phoneDisplay: String(formData.get("phoneDisplay") ?? "")
-      .trim()
-      .slice(0, SITE_CONTACT_FIELD_LIMITS.MAX_PHONE_DISPLAY),
-    phoneLink: String(formData.get("phoneLink") ?? "")
-      .trim()
-      .slice(0, SITE_CONTACT_FIELD_LIMITS.MAX_PHONE_LINK),
+    email: String(formData.get("email") ?? "").trim(),
+    address: String(formData.get("address") ?? "").trim(),
+    phoneDisplay: String(formData.get("phoneDisplay") ?? "").trim(),
+    phoneLink: String(formData.get("phoneLink") ?? "").trim(),
   };
+}
+
+function fieldTooLong(input: ReturnType<typeof rawInput>): boolean {
+  return (
+    input.email.length > SITE_CONTACT_FIELD_LIMITS.MAX_EMAIL ||
+    input.address.length > SITE_CONTACT_FIELD_LIMITS.MAX_ADDRESS ||
+    input.phoneDisplay.length > SITE_CONTACT_FIELD_LIMITS.MAX_PHONE_DISPLAY ||
+    input.phoneLink.length > SITE_CONTACT_FIELD_LIMITS.MAX_PHONE_LINK
+  );
 }
 
 export async function saveSiteSettingsAction(formData: FormData) {
@@ -32,7 +37,8 @@ export async function saveSiteSettingsAction(formData: FormData) {
   const db = getDb();
   if (!db) redirect("/panel/settings?error=db");
 
-  const input = trimInput(formData);
+  const input = rawInput(formData);
+  if (fieldTooLong(input)) redirect("/panel/settings?error=too_long");
   const v = validateSiteContactInput(input);
   if (!v.ok) redirect("/panel/settings?error=validation");
 
@@ -102,10 +108,17 @@ export async function restoreSiteSettingsRevisionAction(formData: FormData) {
   });
   if (!contact) redirect("/panel/settings?error=validation");
 
+  const validatedSnapshot = {
+    contact_email: contact.email,
+    contact_address: contact.address,
+    contact_phone_display: contact.phoneDisplay,
+    contact_phone_link: contact.phoneLink,
+  };
+
   await db.transaction(async (tx) => {
     const beforeRows = await tx.select().from(siteSettings);
     const before = Object.fromEntries(beforeRows.map((r) => [r.settingKey, r.settingValue]));
-    for (const [key, value] of Object.entries(snapshot)) {
+    for (const [key, value] of Object.entries(validatedSnapshot)) {
       await tx
         .insert(siteSettings)
         .values({ settingKey: key, settingValue: value, valueType: "text", published: true })
@@ -115,7 +128,7 @@ export async function restoreSiteSettingsRevisionAction(formData: FormData) {
         });
     }
     await tx.insert(siteSettingsRevisions).values({
-      snapshotJson: snapshot,
+      snapshotJson: validatedSnapshot,
       authorUserId: admin.id,
     });
     await tx.insert(shopAdminAudit).values({
@@ -124,7 +137,7 @@ export async function restoreSiteSettingsRevisionAction(formData: FormData) {
       entityId: "contact",
       action: "restore",
       beforeJson: before,
-      afterJson: snapshot,
+      afterJson: validatedSnapshot,
     });
   });
 
@@ -135,12 +148,17 @@ export async function restoreSiteSettingsRevisionAction(formData: FormData) {
 export async function listSiteSettingsRevisions() {
   const db = getDb();
   if (!db) return [];
+  const { users } = await import("../../../../db/schema/auth");
   return db
     .select({
       id: siteSettingsRevisions.id,
       createdAt: siteSettingsRevisions.createdAt,
+      snapshotJson: siteSettingsRevisions.snapshotJson,
+      authorName: users.displayName,
+      authorEmail: users.email,
     })
     .from(siteSettingsRevisions)
+    .leftJoin(users, eq(siteSettingsRevisions.authorUserId, users.id))
     .orderBy(desc(siteSettingsRevisions.createdAt))
     .limit(20);
 }

@@ -3,7 +3,6 @@ import { getDb } from "../../../../../db/client";
 import {
   applyLoginFailureBackoff,
   checkLoginRateLimits,
-  isLoginFailureVolumeExceeded,
 } from "../../../../../lib/auth/login-rate-limit";
 import { createSessionForEmailPassword } from "../../../../../lib/auth/login-credentials";
 import { SESSION_COOKIE, sessionCookieOptions } from "../../../../../lib/auth/session-cookie";
@@ -27,7 +26,7 @@ export async function POST(request: Request) {
   const form = await request.formData();
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const password = String(form.get("password") ?? "");
-  if (!(await checkLoginRateLimits(email)) || (await isLoginFailureVolumeExceeded())) {
+  if (!(await checkLoginRateLimits(email))) {
     return NextResponse.redirect(new URL("/panel/login?err=rate", request.url), 302);
   }
   const session = await createSessionForEmailPassword(db, email, password);

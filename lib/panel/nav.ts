@@ -6,12 +6,16 @@ export type PanelNavItem = {
 
 export const PANEL_NAV: PanelNavItem[] = [
   { href: "/panel", label: "داشبورد", moduleKey: "auth_temp" },
+  { href: "/panel/settings", label: "تنظیمات", moduleKey: "site_settings" },
+  { href: "/panel/cms/site-pages", label: "صفحه‌های سایت", moduleKey: "cms_site_pages" },
+  { href: "/panel/cms/menu", label: "منوی هدر", moduleKey: "site_menu" },
   { href: "/panel/cms/pages", label: "صفحات CMS", moduleKey: "cms_pages" },
   { href: "/panel/articles", label: "مقالات", moduleKey: "cms_articles" },
   { href: "/panel/seo/redirects", label: "ریدایرکت‌ها", moduleKey: "seo_cms" },
   { href: "/panel/ai", label: "AI", moduleKey: "ai_settings" },
   { href: "/panel/users", label: "کاربران", moduleKey: "customers_staff" },
   { href: "/panel/reports", label: "گزارش و بار", moduleKey: "reports" },
+  { href: "/panel/ops", label: "عملیات", moduleKey: "ops_dashboard" },
   { href: "/panel/queue", label: "صف و اعلان", moduleKey: "queue_cron" },
   { href: "/panel/store", label: "فروشگاه", moduleKey: "store" },
   { href: "/panel/tickets", label: "تیکت", moduleKey: "tickets" },

@@ -3,7 +3,7 @@ import type { SiteContact } from "../site-settings/defaults";
 
 export function ContactBreadcrumb({ title }: { title: string }) {
   return (
-    <section className="breadcrumb bg_img" data-background="/assets/img/bg/bootcamp-bg.html">
+    <section className="breadcrumb bg_img portrait-breadcrumb" data-background="/assets/img/logo/logo.svg">
       <div className="container">
         <div className="breadcrumb__content">
           <ul className="breadcrumb__list clearfix list-unstyled">
@@ -26,15 +26,37 @@ export function ContactInfoCards({ contact }: { contact: SiteContact }) {
         <div className="xb-contact-items xb-border">
           <div className="xb-item--inner">
             <div className="xb-item--holder">
+              <img src="/assets/img/icon/location-icon.svg" alt="" width={32} height={32} />
+              <p className="xb-item--title mt-20">آدرس</p>
               <p className="xb-item--location">{contact.address}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="col-lg-4 col-md-6 mt-30">
+        <div className="xb-contact-items xb-border">
+          <div className="xb-item--inner">
+            <div className="xb-item--holder">
+              <img src="/assets/img/icon/call-icon.svg" alt="" width={32} height={32} />
+              <p className="xb-item--title mt-20">تلفن</p>
               <span className="xb-item--contact_info">
                 <bdi dir="ltr">{contact.phoneDisplay}</bdi>
               </span>
-              <a className="xb-item--contact_info" href={`mailto:${contact.email}`}>
-                {contact.email}
-              </a>
               <a className="thm-btn form-btn mt-45" href={contact.phoneLink}>
                 تماس تلفنی
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="col-lg-4 col-md-6 mt-30">
+        <div className="xb-contact-items xb-border">
+          <div className="xb-item--inner">
+            <div className="xb-item--holder">
+              <img src="/assets/img/icon/email-icon.svg" alt="" width={32} height={32} />
+              <p className="xb-item--title mt-20">ایمیل</p>
+              <a className="xb-item--contact_info" href={`mailto:${contact.email}`}>
+                {contact.email}
               </a>
             </div>
           </div>

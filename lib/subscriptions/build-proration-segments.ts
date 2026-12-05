@@ -21,16 +21,7 @@ async function verifiedPaymentAmountForOrder(
   return verified?.amount ?? null;
 }
 
-function windowsOverlap(
-  aStart: Date,
-  aEnd: Date,
-  bStart: Date,
-  bEnd: Date
-): boolean {
-  return aStart.getTime() < bEnd.getTime() && bStart.getTime() < aEnd.getTime();
-}
-
-/** بازه‌های با periodEnd > now از renewalها و دورهٔ جاری اشتراک */
+/** بازه‌های با periodEnd > now از سفارش اولیه و همهٔ renewalها */
 export async function buildUpgradeProrationSegments(
   db: PortraitDb,
   sub: typeof shopSubscriptions.$inferSelect
@@ -52,6 +43,23 @@ export async function buildUpgradeProrationSegments(
   type Win = { periodStart: Date; periodEnd: Date; orderId: string | null };
   const windows: Win[] = [];
 
+  const subStart = sub.startedAt ?? sub.currentPeriodStart ?? now;
+  const firstRenewalStart = renewals[0]?.billingPeriodStart ?? null;
+  const initialEnd = firstRenewalStart ?? sub.endsAt;
+
+  if (initialEnd > now && initialEnd > subStart) {
+    let orderId: string | null = null;
+    if (sub.sourceOrderItemId) {
+      const [item] = await db
+        .select({ orderId: shopOrderItems.orderId })
+        .from(shopOrderItems)
+        .where(eq(shopOrderItems.id, sub.sourceOrderItemId))
+        .limit(1);
+      orderId = item?.orderId ?? null;
+    }
+    windows.push({ periodStart: subStart, periodEnd: initialEnd, orderId });
+  }
+
   for (const r of renewals) {
     if (!r.billingPeriodStart || !r.billingPeriodEnd) continue;
     if (r.billingPeriodEnd <= now) continue;
@@ -60,26 +68,6 @@ export async function buildUpgradeProrationSegments(
       periodEnd: r.billingPeriodEnd,
       orderId: r.orderId,
     });
-  }
-
-  const currentStart = sub.currentPeriodStart ?? sub.startedAt ?? now;
-  const currentEnd = sub.endsAt;
-  if (currentEnd > now) {
-    const covered = windows.some((w) =>
-      windowsOverlap(w.periodStart, w.periodEnd, currentStart, currentEnd)
-    );
-    if (!covered) {
-      let orderId: string | null = null;
-      if (sub.sourceOrderItemId) {
-        const [item] = await db
-          .select({ orderId: shopOrderItems.orderId })
-          .from(shopOrderItems)
-          .where(eq(shopOrderItems.id, sub.sourceOrderItemId))
-          .limit(1);
-        orderId = item?.orderId ?? null;
-      }
-      windows.push({ periodStart: currentStart, periodEnd: currentEnd, orderId });
-    }
   }
 
   windows.sort((a, b) => a.periodStart.getTime() - b.periodStart.getTime());

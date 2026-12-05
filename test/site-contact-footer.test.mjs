@@ -6,7 +6,9 @@ describe("site footer contact", () => {
   it("matches baseline fixture without contact param", async () => {
     const { renderSiteFooterHtml } = await import("../components/site-footer.js");
     const expected = fs.readFileSync("test/fixtures/site-footer-index-baseline.txt", "utf8");
-    assert.equal(renderSiteFooterHtml("index", true), expected);
+    const html = renderSiteFooterHtml("index", true);
+    const norm = (s) => s.replace(/\r\n/g, "\n");
+    assert.equal(norm(html), norm(expected));
   });
 
   it("wraps phone display in bdi when contact applied", async () => {

@@ -93,10 +93,24 @@ html[dir="rtl"] .xb-footer-heading .mail {
 }
 
 /* .breadcrumb — inner pages with breadcrumb section */
+html[dir="rtl"] .breadcrumb {
+  --bs-breadcrumb-divider: "/";
+}
+
 html[dir="rtl"] .breadcrumb__list {
   direction: rtl;
 }
 
 html[dir="rtl"] .breadcrumb__title {
   text-align: right;
+}
+
+html[dir="rtl"] .portrait-breadcrumb.bg_img {
+  background-color: #0f0f12;
+  background-size: cover;
+  background-position: center;
+}
+
+html[dir="rtl"] .contact.pb-150 > .container > p:first-of-type {
+  margin-top: 0;
 }

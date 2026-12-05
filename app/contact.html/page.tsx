@@ -32,7 +32,7 @@ export default async function ContactHtmlPage({
       <ContactBreadcrumb title={title} />
       <section className="contact pb-150">
         <div className="container">
-          <p className="mb-40">{String(intro)}</p>
+          <p className="mb-30 mt-0">{String(intro)}</p>
           {error === "disabled" && (
             <p className="mb-40">ارسال پیام در حال حاضر فعال نیست.</p>
           )}

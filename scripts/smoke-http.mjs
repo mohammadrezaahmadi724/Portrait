@@ -15,6 +15,8 @@ const MODULE_OFF = [
 ];
 
 const STATUS_EXPECT = [
+  ["/api/health", 200, "GET"],
+  ["/api/ready", 503, "GET"],
   ["/panel", 307, "GET"],
   ["/payment-required", 402, "GET"],
   ["/portrait-shop", 404, "GET"],
