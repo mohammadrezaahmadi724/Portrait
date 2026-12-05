@@ -95,6 +95,55 @@
   cursor: not-allowed;
 }
 
+.panel-btn-outline {
+  background: transparent;
+  color: #f2f2f2;
+  border: 1px solid #444;
+  width: 100%;
+}
+
+.panel-btn-outline:hover {
+  background: #1f1f1f;
+}
+
+.panel-sidebar-foot {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid #2a2a2a;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.panel-sidebar-user {
+  font-size: 0.8rem;
+  margin: 0 0 0.75rem;
+  word-break: break-all;
+}
+
+.panel-sidebar-home {
+  color: #9a9a9a;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.panel-sidebar-home:hover {
+  color: #f2f2f2;
+}
+
+.account-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.account-shortcuts {
+  margin: 0;
+  padding-right: 1.25rem;
+  line-height: 1.8;
+}
+
 .panel-warn {
   border: 1px solid #444;
   background: #1a1a1a;

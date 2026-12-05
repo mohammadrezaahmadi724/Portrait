@@ -2,18 +2,22 @@
 export function Section1() {
   return (
     <>
-    <section className="hero hero-style pos-rel bg_img" data-background="/assets/img/bg/hero_bg.png">
+    <section
+      className="hero hero-style pos-rel bg_img"
+      data-background="/assets/img/bg/hero_bg.png"
+      style={{ backgroundImage: "url(/assets/img/bg/hero_bg.png)" }}
+    >
       <div className="container">
         <div className="row">
           <div className="col-lg-9 col-md-9">
             <div className="hero-content">
-              <h2 className="title scale-animation wow">
+              <h2 className="title scale-animation wow animated">
                 {"رشد کسب‌وکار با خدمات دیجیتال"}
               </h2>
-              <p className="sub-title scale-animation wow">
+              <p className="sub-title scale-animation wow animated">
                 {"با راهکارهای دیجیتال متناسب، رشد و کارایی را باز کنید. با اتوماسیون و رویکرد داده‌محور، نوآوری و مقیاس را دنبال می‌کنیم."}
               </p>
-              <div className="hero-btn scale-animation wow">
+              <div className="hero-btn scale-animation wow animated">
                 <a className="thm-btn agency-btn" href="/about">
                   <span className="text">
                     {"\n                                        همین امروز شروع کنیم\n                                    "}

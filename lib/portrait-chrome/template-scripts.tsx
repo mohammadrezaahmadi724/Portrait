@@ -21,6 +21,7 @@ const SCRIPTS = [
   "/assets/js/lenis.js",
   "/assets/js/magiccursor.js",
   "/assets/js/main.js",
+  "/assets/js/portrait-next-legacy-bridge.js",
 ] as const;
 
 export function PortraitTemplateScripts({ rtlExtra }: { rtlExtra?: "index" | "pages" }) {

@@ -123,6 +123,12 @@ function parseAttrs(s) {
     else if (name === "stroke-width") props.push(`strokeWidth="${val}"`);
     else if (name === "stroke-linecap") props.push(`strokeLinecap="${val}"`);
     else if (name === "stroke-linejoin") props.push(`strokeLinejoin="${val}"`);
+    else if (name === "stroke-dasharray") props.push(`strokeDasharray="${val}"`);
+    else if (name === "stroke-dashoffset") props.push(`strokeDashoffset="${val}"`);
+    else if (name === "stop-color") props.push(`stopColor="${val}"`);
+    else if (name === "stop-opacity") props.push(`stopOpacity="${val}"`);
+    else if (name === "fill-opacity") props.push(`fillOpacity="${val}"`);
+    else if (name === "stroke-opacity") props.push(`strokeOpacity="${val}"`);
     else if (name === "fill-rule") props.push(`fillRule="${val}"`);
     else if (name === "clip-rule") props.push(`clipRule="${val}"`);
     else if (name === "viewbox") props.push(`viewBox="${val}"`);

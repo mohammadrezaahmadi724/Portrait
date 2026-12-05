@@ -134,12 +134,14 @@ html[dir="rtl"] .xb-header-logo img {
   height: auto;
 }
 
-/* main.css ~10732–10738, 10659–10662: hero scale-animation & icon margins */
-html[dir="rtl"] .hero-content .scale-animation {
-  transform: rotateX(20deg) translate3d(-85px, 304px, 418px) scaleZ(1.83);
+/* Hero first paint: don't wait for jQuery/WOW (was ~2s wrong layout until .animated) */
+html[dir="rtl"] section.hero.hero-style.bg_img {
+  background-image: url(/assets/img/bg/hero_bg.png);
 }
 
+html[dir="rtl"] .hero-content .scale-animation,
 html[dir="rtl"] .hero-content .scale-animation.animated {
+  opacity: 1;
   transform: rotateX(0deg) translate3d(0, 0, 0) scaleZ(1);
 }
 
