@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import Script from "next/script";
 import { PortraitTemplateAssets } from "./assets-head";
 import { renderPortraitFooterHtml, renderPortraitHeaderHtml } from "./render-chrome";
+import { PortraitMobileNavScript } from "./mobile-nav-script";
 
 export function PortraitShopShell({ children }: { children: ReactNode }) {
   const headerHtml = renderPortraitHeaderHtml("about");
@@ -12,9 +12,7 @@ export function PortraitShopShell({ children }: { children: ReactNode }) {
       <div dangerouslySetInnerHTML={{ __html: headerHtml }} />
       <div className="shop-wrap">{children}</div>
       <div dangerouslySetInnerHTML={{ __html: footerHtml }} />
-      <Script src="/assets/js/jquery-3.7.1.min.js" strategy="afterInteractive" />
-      <Script src="/assets/js/bootstrap.bundle.min.js" strategy="afterInteractive" />
-      <Script src="/assets/js/main.js" strategy="afterInteractive" />
+      <PortraitMobileNavScript />
     </div>
   );
 }

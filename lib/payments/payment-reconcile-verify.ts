@@ -1,9 +1,10 @@
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, lt, or } from "drizzle-orm";
 import { getDb, type PortraitDbTx } from "../../db/client";
 import { shopOrders, shopPayments } from "../../db/schema";
 import { zarinpalVerifyDetailed } from "./zarinpal-adapter";
 import { finalizeVerifiedPaymentInTx } from "./service";
-import { isZarinpalVerifySuccessCode } from "./zarinpal-verify-codes";
+import { isZarinpalVerifySuccessCode, paymentAgeMinutes } from "./zarinpal-verify-codes";
+import { zarinpalReconcileMinAgeMinutes } from "./zarinpal-env";
 
 async function applyVerifySuccess(
   tx: PortraitDbTx,
@@ -25,7 +26,8 @@ async function applyVerifySuccess(
         eq(shopPayments.id, paymentId),
         or(
           eq(shopPayments.status, "initiated"),
-          eq(shopPayments.status, "verify_pending")
+          eq(shopPayments.status, "verify_pending"),
+          eq(shopPayments.status, "failed")
         )
       )
     )
@@ -38,13 +40,23 @@ async function applyVerifySuccess(
 export async function reconcilePendingZarinpalPayments(limit = 50) {
   const db = getDb();
   if (!db) return { ok: false as const, message: "no db", fixed: 0 };
+  const minAge = zarinpalReconcileMinAgeMinutes();
+  if (minAge == null) {
+    return {
+      ok: true as const,
+      message: "ZARINPAL_RECONCILE_MIN_AGE_MINUTES not set; skipped",
+      fixed: 0,
+    };
+  }
+  const cutoff = new Date(Date.now() - minAge * 60_000);
   const rows = await db
     .select()
     .from(shopPayments)
     .where(
       and(
         eq(shopPayments.gateway, "zarinpal"),
-        inArray(shopPayments.status, ["initiated", "verify_pending"])
+        inArray(shopPayments.status, ["initiated", "verify_pending"]),
+        lt(shopPayments.createdAt, cutoff)
       )
     )
     .limit(limit);
@@ -62,6 +74,7 @@ export async function reconcilePendingZarinpalPayments(limit = 50) {
     const verify = await zarinpalVerifyDetailed({
       authority: payment.authority,
       amount: payment.amount,
+      paymentCreatedAt: payment.createdAt,
     });
     if (verify.ok === false && "retry" in verify && verify.retry) {
       await db
@@ -108,7 +121,9 @@ export async function reconcilePendingZarinpalPayments(limit = 50) {
   }
   return {
     ok: true as const,
-    message: `reconcile verify: fixed=${fixed} verify_pending=${pending}`,
+    message: `reconcile verify: fixed=${fixed} verify_pending=${pending} minAge=${minAge}`,
     fixed,
   };
 }
+
+export { paymentAgeMinutes };

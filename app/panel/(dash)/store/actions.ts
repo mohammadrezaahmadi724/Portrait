@@ -18,6 +18,16 @@ import { isModuleEnabled } from "../../../../lib/modules/registry";
 import { enqueueJob } from "../../../../lib/queue/internal-queue";
 import { SHOP_OPEN_PRICE_CHECK_JOB } from "../../../../lib/jobs/shop-queue-handlers";
 import path from "path";
+import {
+  parseCurrency,
+  parseOptionalPositiveInt,
+  parsePositiveBigInt,
+  parsePositiveRate,
+  parseProductType,
+  parseSlug,
+  parseWeeklyJson,
+} from "../../../../lib/store/admin-form";
+import { OrderEngineError } from "../../../../lib/store/order-errors";
 
 function dbOrThrow() {
   const db = getDb();
@@ -65,50 +75,53 @@ export async function saveProduct(formData: FormData) {
   const admin = await requireAdminUser();
   const db = dbOrThrow();
   const id = String(formData.get("id") ?? "");
-  const currency = String(formData.get("currency") ?? "IRR");
+  const currency = parseCurrency(String(formData.get("currency") ?? "IRR"));
   const values = {
     categoryId: String(formData.get("categoryId")),
-    slug: String(formData.get("slug")),
-    title: String(formData.get("title")),
-    productType: String(formData.get("productType")),
+    slug: parseSlug(String(formData.get("slug"))),
+    title: String(formData.get("title")).trim(),
+    productType: parseProductType(String(formData.get("productType"))),
     currency,
-    priceAmount: BigInt(String(formData.get("priceAmount") ?? "0")),
+    priceAmount: parsePositiveBigInt(String(formData.get("priceAmount") ?? "0"), "priceAmount"),
     priceUsdStored:
       currency === "USD" ? String(formData.get("priceUsdStored") ?? "0") : null,
-    digitalCapacity: formData.get("digitalCapacity")
-      ? Number(formData.get("digitalCapacity"))
-      : null,
+    digitalCapacity: parseOptionalPositiveInt(
+      formData.get("digitalCapacity") ? String(formData.get("digitalCapacity")) : null
+    ),
     enabled: formData.get("enabled") === "on",
     requiresSubscriptionProductId:
-      String(formData.get("requiresSubscriptionProductId") ?? "") || null,
+      String(formData.get("requiresSubscriptionProductId") ?? "").trim() || null,
     freeForSubscriptionProductId:
-      String(formData.get("freeForSubscriptionProductId") ?? "") || null,
+      String(formData.get("freeForSubscriptionProductId") ?? "").trim() || null,
   };
-  if (id) {
-    const before = await db.select().from(shopProducts).where(eq(shopProducts.id, id)).limit(1);
-    const [after] = await db
-      .update(shopProducts)
-      .set({ ...values, updatedAt: new Date() })
-      .where(eq(shopProducts.id, id))
-      .returning();
-    await writeShopAdminAudit({
-      actorUserId: admin.id,
-      entity: "shop_products",
-      entityId: id,
-      action: "update",
-      before: before[0],
-      after,
-    });
-  } else {
-    const [after] = await db.insert(shopProducts).values(values).returning();
-    await writeShopAdminAudit({
-      actorUserId: admin.id,
-      entity: "shop_products",
-      entityId: after.id,
-      action: "create",
-      after,
-    });
-  }
+  if (!values.title) throw new OrderEngineError("invalid", "title required", 400);
+  await db.transaction(async (tx) => {
+    if (id) {
+      const before = await tx.select().from(shopProducts).where(eq(shopProducts.id, id)).limit(1);
+      const [after] = await tx
+        .update(shopProducts)
+        .set({ ...values, updatedAt: new Date() })
+        .where(eq(shopProducts.id, id))
+        .returning();
+      await writeShopAdminAudit({
+        actorUserId: admin.id,
+        entity: "shop_products",
+        entityId: id,
+        action: "update",
+        before: before[0],
+        after,
+      });
+    } else {
+      const [after] = await tx.insert(shopProducts).values(values).returning();
+      await writeShopAdminAudit({
+        actorUserId: admin.id,
+        entity: "shop_products",
+        entityId: after.id,
+        action: "create",
+        after,
+      });
+    }
+  });
   revalidatePath("/panel/store");
 }
 
@@ -203,20 +216,23 @@ export async function saveManualFxRate(formData: FormData) {
   if (!(await isModuleEnabled("store"))) throw new Error("module disabled");
   const admin = await requireAdminUser();
   const db = dbOrThrow();
-  const [after] = await db
-    .insert(usdExchangeRates)
-    .values({
-      rateIrrPerUsd: String(formData.get("rateIrrPerUsd")),
-      effectiveAt: new Date(String(formData.get("effectiveAt") ?? new Date().toISOString())),
-      sourceNote: "manual",
-    })
-    .returning();
-  await writeShopAdminAudit({
-    actorUserId: admin.id,
-    entity: "usd_exchange_rates",
-    entityId: after.id,
-    action: "create",
-    after,
+  const rate = parsePositiveRate(String(formData.get("rateIrrPerUsd")));
+  await db.transaction(async (tx) => {
+    const [after] = await tx
+      .insert(usdExchangeRates)
+      .values({
+        rateIrrPerUsd: rate,
+        effectiveAt: new Date(String(formData.get("effectiveAt") ?? new Date().toISOString())),
+        sourceNote: "manual",
+      })
+      .returning();
+    await writeShopAdminAudit({
+      actorUserId: admin.id,
+      entity: "usd_exchange_rates",
+      entityId: after.id,
+      action: "create",
+      after,
+    });
   });
   revalidatePath("/panel/store");
 }
@@ -225,25 +241,52 @@ export async function saveShopSchedule(formData: FormData) {
   if (!(await isModuleEnabled("store"))) throw new Error("module disabled");
   const admin = await requireAdminUser();
   const db = dbOrThrow();
-  const weeklyJson = JSON.parse(String(formData.get("weeklyJson") ?? "{}"));
+  const weeklyJson = parseWeeklyJson(String(formData.get("weeklyJson") ?? "{}"));
   const forcedClosed = formData.get("forcedClosed") === "on";
-  const rows = await db.select().from(shopSchedules).limit(1);
-  let after;
-  if (rows[0]) {
-    [after] = await db
-      .update(shopSchedules)
-      .set({ weeklyJson, forcedClosed, updatedAt: new Date() })
-      .where(eq(shopSchedules.id, rows[0].id))
+  await db.transaction(async (tx) => {
+    const rows = await tx.select().from(shopSchedules).limit(1);
+    let after;
+    if (rows[0]) {
+      [after] = await tx
+        .update(shopSchedules)
+        .set({ weeklyJson, forcedClosed, updatedAt: new Date() })
+        .where(eq(shopSchedules.id, rows[0].id))
+        .returning();
+    } else {
+      [after] = await tx.insert(shopSchedules).values({ weeklyJson, forcedClosed }).returning();
+    }
+    await writeShopAdminAudit({
+      actorUserId: admin.id,
+      entity: "shop_schedules",
+      entityId: after.id,
+      action: "update",
+      after,
+    });
+  });
+  revalidatePath("/panel/store");
+}
+
+export async function togglePlanEnabled(formData: FormData) {
+  if (!(await isModuleEnabled("store"))) throw new Error("module disabled");
+  const admin = await requireAdminUser();
+  const db = dbOrThrow();
+  const id = String(formData.get("id"));
+  const enabled = formData.get("enabled") === "true";
+  await db.transaction(async (tx) => {
+    const before = await tx.select().from(shopPlans).where(eq(shopPlans.id, id)).limit(1);
+    const [after] = await tx
+      .update(shopPlans)
+      .set({ enabled })
+      .where(eq(shopPlans.id, id))
       .returning();
-  } else {
-    [after] = await db.insert(shopSchedules).values({ weeklyJson, forcedClosed }).returning();
-  }
-  await writeShopAdminAudit({
-    actorUserId: admin.id,
-    entity: "shop_schedules",
-    entityId: after.id,
-    action: "update",
-    after,
+    await writeShopAdminAudit({
+      actorUserId: admin.id,
+      entity: "shop_plans",
+      entityId: id,
+      action: "toggle",
+      before: before[0],
+      after,
+    });
   });
   revalidatePath("/panel/store");
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "../../../../db/client";
 import { shopOrders } from "../../../../db/schema";
@@ -21,7 +22,9 @@ export default async function CustomerOrdersPage() {
       {!rows?.length && <p className="panel-muted">سفارشی ثبت نشده است.</p>}
       {rows?.map((o) => (
         <div key={o.id} className="panel-card">
-          <strong>{o.id}</strong>
+          <strong>
+            <Link href={`/panel/account/orders/${o.id}`}>{o.id}</Link>
+          </strong>
           <p className="panel-muted">
             {o.status} — {o.totalAmount.toString()} {o.currency}
           </p>

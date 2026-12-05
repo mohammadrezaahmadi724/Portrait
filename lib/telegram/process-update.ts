@@ -6,7 +6,7 @@ import { createOrderIdempotent } from "../store/order-engine";
 import { telegramApiCall } from "./api";
 import { consumeTelegramLinkCode } from "./link-code";
 import { getSiteUrl } from "../site-url";
-import { checkIpRateLimit } from "../rate-limit/ip-bucket";
+import { checkUserRateLimit } from "../rate-limit/ip-bucket";
 
 type TelegramUpdate = {
   update_id: number;
@@ -60,9 +60,6 @@ export async function processTelegramUpdateJob(payload: { update?: unknown }) {
     const productId = update.callback_query.data.slice("order:".length);
     const externalId = String(update.callback_query.from.id);
     const chatId = update.callback_query.message?.chat.id;
-    await telegramApiCall("answerCallbackQuery", {
-      callback_query_id: update.callback_query.id,
-    });
     const userId = await resolveBotLinkedUserId("telegram", externalId);
     if (!userId) {
       if (chatId != null) {
@@ -73,7 +70,7 @@ export async function processTelegramUpdateJob(payload: { update?: unknown }) {
       }
       return;
     }
-    const allowed = await checkIpRateLimit(`tg-order:${userId}:${productId}`, 3);
+    const allowed = await checkUserRateLimit(userId, `tg-order:${productId}`, 3);
     if (!allowed) {
       if (chatId != null) {
         await telegramApiCall("sendMessage", {

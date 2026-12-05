@@ -4,7 +4,12 @@ import type {
   PaymentInitResult,
   PaymentVerifyInput,
 } from "./gateway";
-import { classifyZarinpalVerifyCode } from "./zarinpal-verify-codes";
+import {
+  classifyZarinpalVerifyCode,
+  paymentAgeMinutes,
+  ZARINPAL_MAX_AMOUNT_RIAL,
+} from "./zarinpal-verify-codes";
+import { zarinpalReconcileMinAgeMinutes } from "./zarinpal-env";
 
 const ZARINPAL_API = {
   production: "https://api.zarinpal.com/pg/v4/payment",
@@ -31,7 +36,7 @@ export type ZarinpalVerifyOutcome =
   | { ok: false; failed: false; code?: number; error: string; retry: true };
 
 export async function zarinpalVerifyDetailed(
-  input: PaymentVerifyInput
+  input: PaymentVerifyInput & { paymentCreatedAt?: Date }
 ): Promise<ZarinpalVerifyOutcome> {
   const c = creds();
   if (!c) {
@@ -64,7 +69,12 @@ export async function zarinpalVerifyDetailed(
   }
   const data = await res.json();
   const code = Number(data?.data?.code ?? data?.errors?.code);
-  const kind = classifyZarinpalVerifyCode(code);
+  const kind = classifyZarinpalVerifyCode(code, {
+    paymentAgeMinutes: input.paymentCreatedAt
+      ? paymentAgeMinutes(input.paymentCreatedAt)
+      : undefined,
+    reconcileMinAgeMinutes: zarinpalReconcileMinAgeMinutes(),
+  });
   if (kind === "success") {
     return { ok: true, refId: String(data.data.ref_id ?? ""), code };
   }
@@ -89,6 +99,12 @@ export const zarinpalGateway: PaymentGatewayAdapter = {
     const c = creds();
     if (!c) {
       return { ok: false, error: "ZARINPAL_MERCHANT_ID not set" };
+    }
+    if (input.amount > ZARINPAL_MAX_AMOUNT_RIAL) {
+      return {
+        ok: false,
+        error: "amount exceeds Zarinpal maximum (100,000,000 tomans per official docs)",
+      };
     }
     const base = c.sandbox ? ZARINPAL_API.sandbox : ZARINPAL_API.production;
     const startBase = c.sandbox ? ZARINPAL_START.sandbox : ZARINPAL_START.production;

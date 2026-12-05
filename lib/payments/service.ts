@@ -16,7 +16,8 @@ import { enqueuePostOrderPaidInTx } from "./post-order-enqueue";
 function openZarinpalPaymentStatus() {
   return or(
     eq(shopPayments.status, "initiated"),
-    eq(shopPayments.status, "verify_pending")
+    eq(shopPayments.status, "verify_pending"),
+    eq(shopPayments.status, "failed")
   );
 }
 
@@ -197,6 +198,7 @@ export async function handleZarinpalCallback(input: {
   const verify = await zarinpalVerifyDetailed({
     authority: input.authority,
     amount: payment.amount,
+    paymentCreatedAt: payment.createdAt,
   });
 
   if (verify.ok === false && "retry" in verify && verify.retry) {

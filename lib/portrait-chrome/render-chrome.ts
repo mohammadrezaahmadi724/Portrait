@@ -1,6 +1,7 @@
 import { renderSiteHeaderHtml } from "../../components/site-header.js";
 import { renderSiteFooterHtml } from "../../components/site-footer.js";
 import { absolutizeRelativeUrlsInHtml } from "./absolutize-urls";
+import { stripHeaderNavActiveClasses } from "./nav-inactive";
 
 type StyleOnePageId =
   | "index"
@@ -13,7 +14,8 @@ type StyleOnePageId =
   | "project";
 
 export function renderPortraitHeaderHtml(navPageId: StyleOnePageId = "about") {
-  return absolutizeRelativeUrlsInHtml(renderSiteHeaderHtml(navPageId));
+  const raw = renderSiteHeaderHtml(navPageId);
+  return stripHeaderNavActiveClasses(absolutizeRelativeUrlsInHtml(raw));
 }
 
 export function renderPortraitFooterHtml(

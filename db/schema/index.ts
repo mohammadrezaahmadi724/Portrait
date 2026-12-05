@@ -18,3 +18,4 @@ export * from "./partner";
 export * from "./requests";
 export * from "./bots";
 export * from "./audit";
+export * from "./notifications";

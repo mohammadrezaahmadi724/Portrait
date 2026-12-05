@@ -127,4 +127,34 @@ export const PORTRAIT_MODULE_DEFINITIONS: ModuleDefinition[] = [
     description: "جزئیات سیاست هنوز تأیید نشده.",
     defaultEnabled: false,
   },
+  {
+    key: "zarinpal_reverse",
+    label: "بازگشت وجه زرین‌پال",
+    description: "نیازمند تصمیم — reverse رسمی؛ پیش‌فرض خاموش.",
+    defaultEnabled: false,
+  },
+  {
+    key: "manual_fulfillment_ops",
+    label: "تحویل دستی اپراتور",
+    description: "صف تحویل sim/gift/virtual/ai.",
+    defaultEnabled: false,
+  },
+  {
+    key: "secure_delivery",
+    label: "تحویل امن محرمانه",
+    description: "AES-GCM نمایش یک‌باره.",
+    defaultEnabled: false,
+  },
+  {
+    key: "fx_reference_rates",
+    label: "نرخ مرجع ارز",
+    description: "adapterها خاموش بدون منبع.",
+    defaultEnabled: false,
+  },
+  {
+    key: "partner_webhooks",
+    label: "وب‌هوک شریک",
+    description: "HMAC خروجی partner.",
+    defaultEnabled: false,
+  },
 ];

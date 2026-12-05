@@ -38,6 +38,16 @@ export async function POST(request: Request) {
   if (!db) {
     return NextResponse.json({ error: "no db" }, { status: 503 });
   }
+  const callbackQuery = update.callback_query as { id?: string } | undefined;
+  if (
+    callbackQuery?.id &&
+    process.env.TELEGRAM_SEND_ENABLED === "true"
+  ) {
+    const { telegramApiCall } = await import("../../../../lib/telegram/api");
+    await telegramApiCall("answerCallbackQuery", {
+      callback_query_id: callbackQuery.id,
+    });
+  }
   try {
     await db.transaction(async (tx) => {
       await tx.insert(telegramProcessedUpdates).values({ updateId });

@@ -6,37 +6,42 @@ function parseTrustProxyHops(): number | null {
   return n;
 }
 
-function clientIpFromForwardedList(forwarded: string, hops: number): string {
+export function clientIpFromForwardedList(forwarded: string, hops: number): string {
   const parts = forwarded
     .split(",")
     .map((p) => p.trim())
     .filter(Boolean);
   if (parts.length === 0) return "unknown";
-  const idx = Math.max(0, parts.length - 1 - hops);
-  return parts[idx] ?? parts[0] ?? "unknown";
+  const idx = Math.max(0, parts.length - hops);
+  return parts[idx] ?? parts[parts.length - 1] ?? "unknown";
 }
 
 function clientIpTrusted(headers: Headers): string {
   const hops = parseTrustProxyHops();
   if (hops == null) return "misconfigured_proxy";
-  const real = headers.get("x-real-ip")?.trim();
-  if (real) return real;
+  if (process.env.TRUST_REAL_IP_HEADER === "true") {
+    const real = headers.get("x-real-ip")?.trim();
+    if (real) return real;
+  }
   const xff = headers.get("x-forwarded-for");
   if (!xff) return "unknown";
   return clientIpFromForwardedList(xff, hops);
 }
 
-/** بدون TRUST_PROXY از remote address استفاده نکنید؛ bucket جدا per socket نداریم */
+export function isTrustProxyEnabled(): boolean {
+  return process.env.TRUST_PROXY === "true";
+}
+
 export function clientIpFromRequest(request: Request): string {
-  if (process.env.TRUST_PROXY === "true") {
+  if (isTrustProxyEnabled()) {
     return clientIpTrusted(request.headers);
   }
-  return `untrusted:${request.headers.get("host") ?? "local"}`;
+  return "ip_untrusted";
 }
 
 export function clientIpFromHeaders(headers: Headers): string {
-  if (process.env.TRUST_PROXY === "true") {
+  if (isTrustProxyEnabled()) {
     return clientIpTrusted(headers);
   }
-  return "untrusted";
+  return "ip_untrusted";
 }

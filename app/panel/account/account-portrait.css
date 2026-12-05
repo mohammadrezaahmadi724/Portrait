@@ -1,7 +1,12 @@
+.portrait-account {
+  --portrait-header-offset: 7.5rem;
+}
+
 .portrait-account .portrait-account-inner {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 1rem;
+  padding: calc(var(--portrait-header-offset) + 1rem) 1rem 2rem;
+  overflow-x: hidden;
 }
 
 .portrait-account .customer-portal-grid {
@@ -18,4 +23,13 @@
 
 .portrait-account .portrait-account-main .panel-card {
   background: rgba(255, 255, 255, 0.06);
+}
+
+@media (max-width: 768px) {
+  .portrait-account .customer-portal-grid {
+    grid-template-columns: 1fr;
+  }
+  .portrait-account .portrait-account-sidebar {
+    width: 100%;
+  }
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "../../../../db/client";
 import { supportTickets } from "../../../../db/schema";
@@ -21,8 +22,10 @@ export default async function CustomerTicketsPage() {
       {!rows?.length && <p className="panel-muted">تیکتی باز نیست.</p>}
       {rows?.map((t) => (
         <div key={t.id} className="panel-card">
-          <strong>{t.subject}</strong>
-          <p className="panel-muted">{t.status}</p>
+          <strong>
+            <Link href={`/panel/account/tickets/${t.id}`}>{t.subject}</Link>
+          </strong>
+          <p className="panel-muted">وضعیت: {t.status}</p>
         </div>
       ))}
     </>

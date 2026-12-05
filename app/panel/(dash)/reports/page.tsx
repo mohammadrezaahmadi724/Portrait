@@ -5,11 +5,13 @@ import { guardPanelPage } from "../../../../lib/panel/page-access";
 import { enqueueDailyReportAction } from "./actions";
 import { persistServerLoadSnapshot } from "../../../../lib/metrics/server-load";
 import { loadCommerceAdminSnapshot } from "../../../../lib/reports/commerce-snapshot";
+import { dailySalesTehranTable } from "../../../../lib/reports/daily-sales-tehran";
 
 export default async function ReportsPage() {
   await guardPanelPage("reports");
   const liveMetrics = await persistServerLoadSnapshot();
   const commerce = await loadCommerceAdminSnapshot();
+  const dailyTehran = await dailySalesTehranTable();
   const db = getDb();
   const loads = db
     ? await db.select().from(serverLoadSnapshots).limit(1)
@@ -25,6 +27,28 @@ export default async function ReportsPage() {
   return (
     <>
       <h2 style={{ marginTop: 0 }}>گزارش و بار سرور</h2>
+      <div className="panel-card">
+        <h3>فروش امروز (Asia/Tehran، verified_at)</h3>
+        {!dailyTehran && <p className="panel-muted">داده‌ای نیست.</p>}
+        {dailyTehran && (
+          <table style={{ width: "100%", fontSize: "0.85rem" }}>
+            <tbody>
+              <tr>
+                <td>روز</td>
+                <td>{dailyTehran.dayTehran}</td>
+              </tr>
+              <tr>
+                <td>فروش محصول (ریال)</td>
+                <td>{dailyTehran.productSalesIrr}</td>
+              </tr>
+              <tr>
+                <td>شارژ کیف پول (ریال)</td>
+                <td>{dailyTehran.walletTopupIrr}</td>
+              </tr>
+            </tbody>
+          </table>
+        )}
+      </div>
       <div className="panel-card">
         <h3>فروشگاه (DB)</h3>
         {!commerce && <p className="panel-muted">داده‌ای نیست.</p>}

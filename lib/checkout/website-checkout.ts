@@ -11,6 +11,8 @@ import { isModuleEnabled } from "../modules/registry";
 import { getDb } from "../../db/client";
 import { shopOrders, shopPayments } from "../../db/schema";
 import { ZARINPAL_MIN_AMOUNT_RIAL } from "../money/decimal-rial";
+import { zarinpalAuthorityTtlMinutes } from "../payments/zarinpal-env";
+import { ZARINPAL_MAX_AMOUNT_RIAL } from "../payments/zarinpal-verify-codes";
 import {
   assertTopupAmount,
   createWalletTopupOrderIdempotent,
@@ -161,6 +163,14 @@ export async function payOrRedirect(
       400
     );
   }
+  if (amount > ZARINPAL_MAX_AMOUNT_RIAL) {
+    throw new OrderEngineError(
+      "invalid_price",
+      "amount above Zarinpal maximum per official docs",
+      400
+    );
+  }
+  const authorityTtl = zarinpalAuthorityTtlMinutes();
   const live = await db
     .select()
     .from(shopPayments)
@@ -173,8 +183,22 @@ export async function payOrRedirect(
     )
     .orderBy(desc(shopPayments.createdAt))
     .limit(1);
-  if (live[0]?.authority) {
-    redirect(zarinpalStartPayUrl(live[0].authority));
+  const liveRow = live[0];
+  if (liveRow?.authority) {
+    const ageMin =
+      (Date.now() - liveRow.createdAt.getTime()) / 60_000;
+    if (authorityTtl != null && ageMin < authorityTtl) {
+      redirect(zarinpalStartPayUrl(liveRow.authority));
+    }
+    await db
+      .update(shopPayments)
+      .set({ status: "expired", lastError: "authority_ttl" })
+      .where(
+        and(
+          eq(shopPayments.id, liveRow.id),
+          eq(shopPayments.status, "initiated")
+        )
+      );
   }
   const counted = await db
     .select({ c: sql<number>`count(*)::int` })

@@ -35,6 +35,7 @@ const JOB_MODULES: Record<string, string> = {
   payment_reconcile: "payments",
   cancel_stale_pending_orders: "store",
   telegram_update: "messenger_bots",
+  telegram_processed_updates_cleanup: "messenger_bots",
 };
 
 export async function processQueueBatch(workerId: string, limit = 5) {

@@ -14,6 +14,10 @@ import { setShopForcedClosed } from "../store/shop-sales";
 import { isModuleEnabled } from "../modules/registry";
 import { telegramApiCall } from "../telegram/api";
 import { formatPriceFrom } from "../portrait-shop/format-price";
+import {
+  escapeTelegramHtml,
+  truncateTelegramHtml,
+} from "../telegram/html-escape";
 export const SHOP_OPEN_PRICE_CHECK_JOB = "shop_open_price_check";
 export const BOT_PRICE_UPDATE_JOB = "bot_price_update";
 export const CHANNEL_PUBLISH_JOB = "channel_publish";
@@ -83,9 +87,6 @@ export async function runBotPriceUpdate(): Promise<{ ok: boolean; message: strin
   if (!(await isModuleEnabled("messenger_bots"))) {
     return { ok: false, message: "module disabled" };
   }
-  if (process.env.TELEGRAM_SEND_ENABLED !== "true") {
-    return { ok: true, message: "send disabled" };
-  }
   const db = getDb();
   if (!db) return { ok: false, message: "no db" };
   const products = await db
@@ -97,21 +98,26 @@ export async function runBotPriceUpdate(): Promise<{ ok: boolean; message: strin
   if (products.length === 0) {
     return { ok: true, message: "داده‌ای نیست" };
   }
-  const lines = products.map((p) => `• ${p.title}: ${formatPriceFrom(p)}`);
-  const text = `لیست قیمت:\n${lines.join("\n")}`.slice(0, TELEGRAM_CAPTION_MAX);
   const channelId = process.env.TELEGRAM_PRICE_CHANNEL_ID?.trim();
   if (!channelId) {
     return { ok: false, message: "TELEGRAM_PRICE_CHANNEL_ID not set" };
   }
-  const out = await telegramApiCall("sendMessage", {
-    chat_id: channelId,
-    text,
-    parse_mode: "HTML",
+  const lines = products.map(
+    (p) => `• ${escapeTelegramHtml(p.title)}: ${escapeTelegramHtml(formatPriceFrom(p))}`
+  );
+  const text = truncateTelegramHtml(
+    `لیست قیمت:\n${lines.join("\n")}`,
+    4096
+  );
+  await db.insert(channelPublishQueue).values({
+    platform: "telegram",
+    channelId,
+    contentJson: { text, parse_mode: "HTML", kind: "bot_price_list" },
+    status: "pending",
+    send: false,
+    log: "awaiting admin approval",
   });
-  if (out && typeof out === "object" && "ok" in out && out.ok === false) {
-    return { ok: false, message: "telegram send failed" };
-  }
-  return { ok: true, message: "price list sent" };
+  return { ok: true, message: "price draft queued (pending)" };
 }
 
 export async function runChannelPublish(payload: {
@@ -130,10 +136,18 @@ export async function runChannelPublish(payload: {
   const rows = await db
     .select()
     .from(channelPublishQueue)
-    .where(and(eq(channelPublishQueue.id, id), eq(channelPublishQueue.status, "approved")))
+    .where(
+      and(
+        eq(channelPublishQueue.id, id),
+        eq(channelPublishQueue.status, "approved"),
+        eq(channelPublishQueue.platform, "telegram")
+      )
+    )
     .limit(1);
   const row = rows[0];
-  if (!row || !row.send) return { ok: false, message: "not approved for send" };
+  if (!row || !row.send || row.platform !== "telegram") {
+    return { ok: false, message: "not approved for send" };
+  }
   const content = row.contentJson as {
     text?: string;
     photoUrl?: string;
@@ -150,7 +164,7 @@ export async function runChannelPublish(payload: {
       parse_mode: content.parse_mode ?? "HTML",
     });
   } else {
-    const text = (content.text ?? "").slice(0, 4096);
+    const text = truncateTelegramHtml(content.text ?? "", 4096);
     apiOut = await telegramApiCall("sendMessage", {
       chat_id: chatId,
       text,
