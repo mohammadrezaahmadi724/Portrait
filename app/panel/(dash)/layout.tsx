@@ -19,28 +19,42 @@ export default async function PanelDashLayout({
 
   return (
     <>
-      <aside className="panel-sidebar">
-        <h1>Portrait Panel</h1>
-        <PanelSidebarNav enabledKeys={enabledKeys} />
-        <div className="panel-sidebar-foot">
-          <p className="panel-muted panel-sidebar-user" title={user.email}>
-            {user.displayName?.trim() || user.email} — {user.role}
+      <div className="px-banner" role="status">
+        <strong>Portrait</strong> — پنل مدیریت · الهام از شل Executive Cloud
+      </div>
+      <div className="px-body">
+      <aside className="px-sidebar">
+        <div className="px-sidebar-brand">
+          <h1>Portrait</h1>
+          <p>پنل مدیریت و اجرایی</p>
+        </div>
+        <div className="px-sidebar-scroll">
+          <PanelSidebarNav enabledKeys={enabledKeys} />
+        </div>
+        <div className="px-sidebar-foot">
+          <p className="panel-sidebar-user" title={user.email}>
+            {user.displayName?.trim() || user.email}
+            <br />
+            <span style={{ opacity: 0.85 }}>{user.role}</span>
           </p>
           <PanelLogoutForm />
-          {user.role === "customer" ? null : (
-            <Link href="/" className="panel-sidebar-home">
-              سایت عمومی
-            </Link>
-          )}
+          <Link href="/" className="panel-sidebar-home px-sidebar-home">
+            بازگشت به سایت عمومی
+          </Link>
         </div>
-        <p className="panel-muted" style={{ marginTop: "0.75rem", fontSize: "0.75rem" }}>
-          ورود موقت — نه قفل Auth نهایی
-        </p>
+        <p className="px-sidebar-note">ورود موقت — نسخهٔ داخلی</p>
       </aside>
-      <main className="panel-main">
-        {dbNote && <div className="panel-warn">{dbNote}</div>}
-        {children}
-      </main>
+      <div className="px-main">
+        <header className="px-header">
+          <h2 className="px-header-title">مدیریت Portrait</h2>
+          <span className="px-header-meta">ماژول‌های فعال: {enabledKeys.length}</span>
+        </header>
+        <main className="px-content panel-main">
+          {dbNote && <div className="panel-warn">{dbNote}</div>}
+          {children}
+        </main>
+      </div>
+    </div>
     </>
   );
 }

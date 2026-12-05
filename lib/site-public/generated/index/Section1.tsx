@@ -11,13 +11,13 @@ export function Section1() {
         <div className="row">
           <div className="col-lg-9 col-md-9">
             <div className="hero-content">
-              <h2 className="title scale-animation wow animated">
+              <h2 className="title scale-animation wow">
                 {"رشد کسب‌وکار با خدمات دیجیتال"}
               </h2>
-              <p className="sub-title scale-animation wow animated">
+              <p className="sub-title scale-animation wow">
                 {"با راهکارهای دیجیتال متناسب، رشد و کارایی را باز کنید. با اتوماسیون و رویکرد داده‌محور، نوآوری و مقیاس را دنبال می‌کنیم."}
               </p>
-              <div className="hero-btn scale-animation wow animated">
+              <div className="hero-btn scale-animation wow">
                 <a className="thm-btn agency-btn" href="/about">
                   <span className="text">
                     {"\n                                        همین امروز شروع کنیم\n                                    "}

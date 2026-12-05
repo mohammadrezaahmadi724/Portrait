@@ -1,12 +1,9 @@
+/* Base tokens; executive shell in panel-cloud.css */
 .panel-root {
-  min-height: 100vh;
-  display: flex;
-  background: #0a0a0a;
-  color: #f2f2f2;
-  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
   direction: rtl;
 }
 
+/* Customer portal (site chrome) — legacy dark sidebar until next pass */
 .panel-sidebar {
   width: 260px;
   border-left: 1px solid #2a2a2a;
@@ -17,6 +14,7 @@
   position: sticky;
   top: 0;
   align-self: flex-start;
+  color: #f2f2f2;
 }
 
 .panel-sidebar h1 {
@@ -63,7 +61,6 @@
 
 .panel-main {
   flex: 1;
-  padding: 1.5rem 2rem;
 }
 
 .panel-card {

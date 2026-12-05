@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { pinScaleAnimationOnAnimationEnd, runHeroScaleEntrance } from "./hero-scale-animation";
 
 declare global {
   interface Window {
@@ -10,21 +11,15 @@ declare global {
 
 function applyDataBackgrounds() {
   document.querySelectorAll("[data-background]").forEach((el) => {
-    if (!(el instanceof HTMLElement)) {
-      return;
-    }
+    if (!(el instanceof HTMLElement)) return;
     const bg = el.getAttribute("data-background");
-    if (bg) {
-      el.style.backgroundImage = `url(${bg})`;
-    }
+    if (bg) el.style.backgroundImage = `url(${bg})`;
   });
 }
 
 function initWow() {
   const WowCtor = window.WOW;
-  if (!WowCtor) {
-    return;
-  }
+  if (!WowCtor) return false;
   try {
     new WowCtor({
       boxClass: "wow",
@@ -33,29 +28,38 @@ function initWow() {
       mobile: true,
       live: true,
     }).init();
+    return true;
   } catch {
-    /* main.js may have initialized already */
+    return false;
   }
 }
 
-function showHeroScaleAnimations() {
-  document.querySelectorAll(".hero .scale-animation").forEach((el) => {
-    el.classList.add("animated");
-  });
-}
-
-function bootLegacyDom() {
+function bootHeroAndWow() {
   applyDataBackgrounds();
-  initWow();
-  showHeroScaleAnimations();
+  if (initWow()) {
+    window.setTimeout(() => runHeroScaleEntrance(), 50);
+    return true;
+  }
+  runHeroScaleEntrance();
+  return false;
 }
 
-/** Runs once after React hydrates site chrome + page main. */
+/** After hydrate: WOW for icon/cards; staged scale on title/subtitle/button (legacy HTML). */
 export function PortraitAfterHydration() {
   useEffect(() => {
-    bootLegacyDom();
-    const id = window.setTimeout(bootLegacyDom, 120);
-    return () => window.clearTimeout(id);
+    pinScaleAnimationOnAnimationEnd();
+    if (bootHeroAndWow()) return;
+
+    let tries = 0;
+    const id = window.setInterval(() => {
+      tries += 1;
+      if (bootHeroAndWow() || tries > 40) {
+        window.clearInterval(id);
+      }
+    }, 50);
+
+    return () => window.clearInterval(id);
   }, []);
+
   return null;
 }
