@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { PortraitTemplateAssets } from "../portrait-chrome/assets-head";
 import { PortraitMobileNavScript } from "../portrait-chrome/mobile-nav-script";
 import { PortraitTemplateScripts } from "../portrait-chrome/template-scripts";
-import type { LegacyStyleOnePageId } from "../site-pages/extract-main-html";
+import type { LegacyStyleOnePageId } from "../site-pages/style-one-page-id";
 import { FaithfulSiteFooter } from "./faithful-footer";
 import { FaithfulSiteHeader } from "./faithful-header";
 

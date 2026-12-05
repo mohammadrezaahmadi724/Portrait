@@ -10,5 +10,10 @@ export const metadata: Metadata = {
 };
 
 export default function PanelRootLayout({ children }: { children: ReactNode }) {
-  return <div className="panel-root" dir="rtl" lang="fa">{children}</div>;
+  return (
+    <div className="panel-root" dir="rtl" lang="fa">
+      <link rel="stylesheet" href="/site-font.css" />
+      {children}
+    </div>
+  );
 }

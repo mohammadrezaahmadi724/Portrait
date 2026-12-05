@@ -1,0 +1,242 @@
+[
+  {
+    "page": "index",
+    "width": 1280,
+    "diff": {
+      "topPercent": 42.69140625,
+      "fullPercent": 57.257638888888884
+    }
+  },
+  {
+    "page": "index",
+    "width": 390,
+    "diff": {
+      "topPercent": 40.51858974358974,
+      "fullPercent": 62.40183150183151
+    }
+  },
+  {
+    "page": "about",
+    "width": 1280,
+    "diff": {
+      "topPercent": 11.180078125,
+      "fullPercent": 45.47881944444445
+    }
+  },
+  {
+    "page": "about",
+    "width": 390,
+    "diff": {
+      "topPercent": 8.121153846153845,
+      "fullPercent": 37.50805860805861
+    }
+  },
+  {
+    "page": "team",
+    "width": 1280,
+    "diff": {
+      "topPercent": 8.573828125,
+      "fullPercent": 18.664149305555554
+    }
+  },
+  {
+    "page": "team",
+    "width": 390,
+    "diff": {
+      "topPercent": 7.098076923076924,
+      "fullPercent": 24.49029304029304
+    }
+  },
+  {
+    "page": "service",
+    "width": 1280,
+    "diff": {
+      "topPercent": 7.8580078124999995,
+      "fullPercent": 16.53046875
+    }
+  },
+  {
+    "page": "service",
+    "width": 390,
+    "diff": {
+      "topPercent": 72.01410256410257,
+      "fullPercent": 36.36703296703297
+    }
+  },
+  {
+    "page": "service-details",
+    "width": 1280,
+    "diff": {
+      "topPercent": 21.524609375,
+      "fullPercent": 38.046961805555554
+    }
+  },
+  {
+    "page": "service-details",
+    "width": 390,
+    "diff": {
+      "topPercent": 10.040384615384616,
+      "fullPercent": 38.765201465201464
+    }
+  },
+  {
+    "page": "blog",
+    "width": 1280,
+    "diff": {
+      "topPercent": 19.553515625,
+      "fullPercent": 39.00824652777778
+    }
+  },
+  {
+    "page": "blog",
+    "width": 390,
+    "diff": {
+      "topPercent": 14.733333333333334,
+      "fullPercent": 33.19835164835165
+    }
+  },
+  {
+    "page": "blog-details",
+    "width": 1280,
+    "diff": {
+      "topPercent": 11.25703125,
+      "fullPercent": 31.237586805555555
+    }
+  },
+  {
+    "page": "blog-details",
+    "width": 390,
+    "diff": {
+      "topPercent": 8.189102564102564,
+      "fullPercent": 41.78113553113553
+    }
+  },
+  {
+    "page": "project",
+    "width": 1280,
+    "diff": {
+      "topPercent": 9.383007812499999,
+      "fullPercent": 41.22907986111111
+    }
+  },
+  {
+    "page": "project",
+    "width": 390,
+    "diff": {
+      "topPercent": 19.803846153846155,
+      "fullPercent": 64.91520146520146
+    }
+  },
+  {
+    "page": "ai-marketing",
+    "width": 1280,
+    "diff": {
+      "topPercent": 18.323046875,
+      "fullPercent": 30.082465277777775
+    }
+  },
+  {
+    "page": "ai-marketing",
+    "width": 390,
+    "diff": {
+      "topPercent": 61.73012820512821,
+      "fullPercent": 31.887912087912092
+    }
+  },
+  {
+    "page": "privacy-policy",
+    "width": 1280,
+    "diff": {
+      "topPercent": 51.9888671875,
+      "fullPercent": 75.43168402777778
+    }
+  },
+  {
+    "page": "privacy-policy",
+    "width": 390,
+    "diff": {
+      "topPercent": 68.14038461538462,
+      "fullPercent": 85.57619047619048
+    }
+  },
+  {
+    "page": "terms-conditions",
+    "width": 1280,
+    "diff": {
+      "topPercent": 43.6333984375,
+      "fullPercent": 71.71814236111112
+    }
+  },
+  {
+    "page": "terms-conditions",
+    "width": 390,
+    "diff": {
+      "topPercent": 57.41089743589743,
+      "fullPercent": 83.71575091575092
+    }
+  },
+  {
+    "page": "ai-chatbot",
+    "width": 1280,
+    "diff": {
+      "topPercent": 0,
+      "fullPercent": 0
+    }
+  },
+  {
+    "page": "ai-chatbot",
+    "width": 390,
+    "diff": {
+      "topPercent": 0,
+      "fullPercent": 0
+    }
+  },
+  {
+    "page": "career",
+    "width": 1280,
+    "diff": {
+      "topPercent": 0,
+      "fullPercent": 0
+    }
+  },
+  {
+    "page": "career",
+    "width": 390,
+    "diff": {
+      "topPercent": 0,
+      "fullPercent": 0
+    }
+  },
+  {
+    "page": "career-details",
+    "width": 1280,
+    "diff": {
+      "topPercent": 0,
+      "fullPercent": 1.8076388888888888
+    }
+  },
+  {
+    "page": "career-details",
+    "width": 390,
+    "diff": {
+      "topPercent": 0.0038461538461538464,
+      "fullPercent": 10.832417582417582
+    }
+  },
+  {
+    "page": "contact",
+    "width": 1280,
+    "diff": {
+      "topPercent": 0,
+      "fullPercent": 0
+    }
+  },
+  {
+    "page": "contact",
+    "width": 390,
+    "diff": {
+      "topPercent": 0.002564102564102564,
+      "fullPercent": 0.0007326007326007326
+    }
+  }
+]

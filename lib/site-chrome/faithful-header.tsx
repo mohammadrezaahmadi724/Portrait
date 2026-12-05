@@ -1,5 +1,5 @@
 import { renderSiteHeaderHtml } from "../../components/site-header.js";
-import type { LegacyStyleOnePageId } from "../site-pages/extract-main-html";
+import type { LegacyStyleOnePageId } from "../site-pages/style-one-page-id";
 import { readSessionFromCookies } from "../auth/session-cookie";
 import { parseHtmlToReact } from "../site-html/parse-html-to-react";
 import { rewriteLegacySiteHtml } from "./rewrite-legacy-urls";

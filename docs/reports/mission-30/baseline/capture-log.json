@@ -1,0 +1,182 @@
+[
+  {
+    "page": "index",
+    "width": 1280,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/"
+  },
+  {
+    "page": "index",
+    "width": 390,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/"
+  },
+  {
+    "page": "about",
+    "width": 1280,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/about.html"
+  },
+  {
+    "page": "about",
+    "width": 390,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/about.html"
+  },
+  {
+    "page": "team",
+    "width": 1280,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/team.html"
+  },
+  {
+    "page": "team",
+    "width": 390,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/team.html"
+  },
+  {
+    "page": "service",
+    "width": 1280,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/service.html"
+  },
+  {
+    "page": "service",
+    "width": 390,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/service.html"
+  },
+  {
+    "page": "service-details",
+    "width": 1280,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/service-details.html"
+  },
+  {
+    "page": "service-details",
+    "width": 390,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/service-details.html"
+  },
+  {
+    "page": "blog",
+    "width": 1280,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/blog.html"
+  },
+  {
+    "page": "blog",
+    "width": 390,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/blog.html"
+  },
+  {
+    "page": "blog-details",
+    "width": 1280,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/blog-details.html"
+  },
+  {
+    "page": "blog-details",
+    "width": 390,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/blog-details.html"
+  },
+  {
+    "page": "project",
+    "width": 1280,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/project.html"
+  },
+  {
+    "page": "project",
+    "width": 390,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/project.html"
+  },
+  {
+    "page": "ai-marketing",
+    "width": 1280,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/ai-marketing.html"
+  },
+  {
+    "page": "ai-marketing",
+    "width": 390,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/ai-marketing.html"
+  },
+  {
+    "page": "privacy-policy",
+    "width": 1280,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/privacy-policy.html"
+  },
+  {
+    "page": "privacy-policy",
+    "width": 390,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/privacy-policy.html"
+  },
+  {
+    "page": "terms-conditions",
+    "width": 1280,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/terms-conditions.html"
+  },
+  {
+    "page": "terms-conditions",
+    "width": 390,
+    "ok": true,
+    "url": "http://127.0.0.1:4173/terms-conditions.html"
+  },
+  {
+    "page": "ai-chatbot",
+    "width": 1280,
+    "ok": true,
+    "url": "http://localhost:3000/ai-chatbot"
+  },
+  {
+    "page": "ai-chatbot",
+    "width": 390,
+    "ok": true,
+    "url": "http://localhost:3000/ai-chatbot"
+  },
+  {
+    "page": "career",
+    "width": 1280,
+    "ok": true,
+    "url": "http://localhost:3000/career"
+  },
+  {
+    "page": "career",
+    "width": 390,
+    "ok": true,
+    "url": "http://localhost:3000/career"
+  },
+  {
+    "page": "career-details",
+    "width": 1280,
+    "ok": true,
+    "url": "http://localhost:3000/career/details"
+  },
+  {
+    "page": "career-details",
+    "width": 390,
+    "ok": true,
+    "url": "http://localhost:3000/career/details"
+  },
+  {
+    "page": "contact",
+    "width": 1280,
+    "ok": true,
+    "url": "http://localhost:3000/contact"
+  },
+  {
+    "page": "contact",
+    "width": 390,
+    "ok": true,
+    "url": "http://localhost:3000/contact"
+  }
+]

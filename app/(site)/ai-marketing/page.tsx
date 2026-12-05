@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { SiteLayout } from "../../../lib/site-chrome/site-layout";
-import { extractPageSourceMainHtml } from "../../../lib/site-pages/extract-main-html";
+import { AiMarketingPageMain } from "../../../lib/site-public/generated/ai-marketing/page-main";
 
 export const metadata: Metadata = { title: "بازاریابی AI | Portrait" };
 
 export default function AiMarketingPage() {
-  const html = extractPageSourceMainHtml("ai-marketing.html");
   return (
-    <SiteLayout>
-      <div className="legacy-style-one-main" dangerouslySetInnerHTML={{ __html: html }} />
+    <SiteLayout headerPageId="index" footerPageId="team">
+      <h1 className="visually-hidden">بازاریابی AI</h1>
+      <AiMarketingPageMain />
     </SiteLayout>
   );
 }

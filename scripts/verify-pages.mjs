@@ -20,29 +20,35 @@ function normalizeEolBuffer(buf) {
 const hashBaselinePath = "scripts/data/hash-baseline.json";
 const normalizedBaselinePath = "scripts/data/normalized-baseline.json";
 
-const LOCKED_HTML = [
-  "/",
-  "/about.html",
-  "/a.params.html",
-  "/ai-marketing.html",
-  "/blog-details.html",
-  "/blog.html",
-  "/e.html",
-  "/index04b9.html",
-  "/privacy-policy.html",
-  "/project.html",
-  "/service-details.html",
-  "/service.html",
-  "/team.html",
-  "/terms-conditions.html",
+const REDIRECT_CHECKS = [
+  ["/about.html", 301],
+  ["/team.html", 301],
+  ["/service.html", 301],
+  ["/blog.html", 301],
+  ["/project.html", 301],
+  ["/contact.html", 301],
+  ["/a.params.html", 410],
+  ["/e.html", 410],
+  ["/index04b9.html", 301],
+  ["/index.html", 301],
 ];
 
 const NEXT_PAGES = [
-  "/contact.html",
-  "/ai-chatbot.html",
-  "/career.html",
-  "/career-details.html",
-  "/project-details.html",
+  "/",
+  "/about",
+  "/team",
+  "/service",
+  "/service/details",
+  "/blog",
+  "/blog/details",
+  "/project",
+  "/ai-marketing",
+  "/privacy-policy",
+  "/terms-conditions",
+  "/contact",
+  "/ai-chatbot",
+  "/career",
+  "/login",
 ];
 
 const hashBaseline = JSON.parse(fs.readFileSync(hashBaselinePath, "utf8"));
@@ -98,15 +104,13 @@ function normalizedHashes(html) {
 const lines = [];
 let ok = true;
 
-for (const p of LOCKED_HTML) {
-  const res = await fetch(base + p, { redirect: "follow" });
-  const buf = normalizeEolBuffer(Buffer.from(await res.arrayBuffer()));
-  const sha = sha256(buf);
-  const exp = expectedRaw[p];
-  const match = exp ? sha === exp.sha && buf.length === exp.bytes : true;
-  if (exp && !match) ok = false;
-  lines.push(`${p}\traw\t${res.status}\t${buf.length}\t${sha}\t${match ? "OK" : "MISMATCH"}`);
+for (const [p, expectStatus] of REDIRECT_CHECKS) {
+  const res = await fetch(base + p, { redirect: "manual" });
+  const match = res.status === expectStatus;
+  if (!match) ok = false;
+  lines.push(`${p}\tredirect\t${res.status}\texpected=${expectStatus}\t${match ? "OK" : "MISMATCH"}`);
 }
+
 
 for (const p of NEXT_PAGES) {
   const res = await fetch(base + p, { redirect: "follow" });
