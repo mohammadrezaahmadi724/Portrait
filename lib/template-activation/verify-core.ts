@@ -30,3 +30,14 @@ export function verifyTemplateActivationCore(input: {
   );
   return hit ? { valid: true } : { valid: false, reason: "not found" };
 }
+
+/** همان مسیر `verify.ts` پس از بارگذاری rows — برای تست بدون DB. */
+export function verifyTemplateActivationFromRows(input: {
+  domain: string;
+  token: string;
+  templateProductId: string;
+  moduleEnabled: boolean;
+  rows: ActivationTokenRow[];
+}) {
+  return verifyTemplateActivationCore(input);
+}

@@ -2,6 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { getDb } from "../../db/client";
 import { cmsSitePages, cmsSiteSections } from "../../db/schema";
 import { isModuleEnabled } from "../modules/registry";
+import { validateCmsSectionData } from "./validate-section";
 
 export type CmsSiteSection = {
   sectionType: string;
@@ -29,10 +30,13 @@ export async function loadCmsSitePage(urlPath: string) {
     seoTitle: page.seoTitle,
     seoDescription: page.seoDescription,
     canonicalUrl: page.canonicalUrl,
-    sections: sections.map((s) => ({
-      sectionType: s.sectionType,
-      sortOrder: s.sortOrder,
-      data: s.data as Record<string, unknown>,
-    })),
+    sections: sections.map((s) => {
+      const v = validateCmsSectionData(s.sectionType, s.data);
+      return {
+        sectionType: s.sectionType,
+        sortOrder: s.sortOrder,
+        data: v.ok ? v.data : {},
+      };
+    }),
   };
 }

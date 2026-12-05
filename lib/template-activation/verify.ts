@@ -3,7 +3,7 @@ import { getDb } from "../../db/client";
 import { templateActivationTokens } from "../../db/schema";
 import { isModuleEnabled } from "../modules/registry";
 import { hashActivationToken } from "./token-hash";
-import { verifyTemplateActivationCore } from "./verify-core";
+import { verifyTemplateActivationFromRows } from "./verify-core";
 
 export { hashActivationToken };
 
@@ -15,7 +15,7 @@ export async function verifyTemplateActivation(input: {
   const moduleEnabled = await isModuleEnabled("template_activation_token");
   const db = getDb();
   if (!db) {
-    return verifyTemplateActivationCore({
+    return verifyTemplateActivationFromRows({
       ...input,
       moduleEnabled,
       rows: [],
@@ -39,7 +39,7 @@ export async function verifyTemplateActivation(input: {
       )
     )
     .limit(1);
-  return verifyTemplateActivationCore({
+  return verifyTemplateActivationFromRows({
     ...input,
     moduleEnabled,
     rows,

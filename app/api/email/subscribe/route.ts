@@ -14,6 +14,7 @@ import {
 } from "../../../../lib/rate-limit/ip-bucket";
 import { isTrustProxyEnabled, clientIpFromRequest } from "../../../../lib/http/client-ip";
 import { readSessionFromCookies } from "../../../../lib/auth/session-cookie";
+import { logServerWarn } from "../../../../lib/log/safe-error-log";
 
 function confirmTtlHours(): number | null {
   const raw = process.env.EMAIL_CONFIRM_TOKEN_TTL_HOURS?.trim();
@@ -33,6 +34,15 @@ export async function POST(request: Request) {
     .slice(0, 320);
   if (!isValidEmailAddress(email)) {
     return NextResponse.json({ error: "invalid email" }, { status: 400 });
+  }
+  const globalOk = await checkScopedRateLimit(
+    "email_subscribe_global",
+    "email_subscribe_confirm_global",
+    200
+  );
+  if (!globalOk) {
+    logServerWarn("email_subscribe", "global confirm cap reached — blocking new confirm sends only");
+    return NextResponse.json({ error: "confirm busy" }, { status: 429 });
   }
   const emailHash = createHash("sha256").update(email).digest("hex").slice(0, 24);
   if (!(await checkScopedRateLimit(`email_sub_addr:${emailHash}`, "email_subscribe_addr", 5))) {

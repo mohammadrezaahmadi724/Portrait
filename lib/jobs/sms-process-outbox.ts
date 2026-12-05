@@ -1,27 +1,87 @@
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "../../db/client";
 import { smsOutbox, smsTemplates } from "../../db/schema";
 import { isModuleEnabled } from "../modules/registry";
 import { smsIrSendVerify, smsIrGetSendStatus } from "../sms/sms-ir-client";
 import { safeErrorForStorage } from "../log/safe-error-log";
 
+const LEASE_MS = 5 * 60_000;
+const MAX_ATTEMPTS = 8;
+
+function backoffMs(attempts: number) {
+  return Math.min(3600_000, 60_000 * 2 ** Math.max(0, attempts - 1));
+}
+
 export async function runSmsOutboxBatch(limit = 20) {
   if (!(await isModuleEnabled("sms"))) return { ok: false, message: "module disabled" };
   const db = getDb();
   if (!db) return { ok: false, message: "no db" };
-  const rows = await db
-    .select()
-    .from(smsOutbox)
-    .where(eq(smsOutbox.status, "pending"))
-    .limit(limit);
+
+  const now = new Date();
+  const leaseUntil = new Date(now.getTime() + LEASE_MS);
+  const picked = await db.execute(sql`
+    WITH picked AS (
+      SELECT id FROM sms_outbox
+      WHERE (
+        (status = 'pending' AND run_after <= ${now})
+        OR (status = 'sending' AND locked_until IS NOT NULL AND locked_until <= ${now})
+      )
+      ORDER BY created_at ASC
+      FOR UPDATE SKIP LOCKED
+      LIMIT ${limit}
+    )
+    UPDATE sms_outbox AS s
+    SET
+      status = 'sending',
+      attempts = s.attempts + 1,
+      locked_until = ${leaseUntil},
+      updated_at = ${now}
+    FROM picked
+    WHERE s.id = picked.id
+    RETURNING s.*
+  `);
+
+  const rows = picked as unknown as (typeof smsOutbox.$inferSelect)[];
   let sent = 0;
+
   for (const row of rows) {
+    const leaseGuard = and(
+      eq(smsOutbox.id, row.id),
+      eq(smsOutbox.status, "sending"),
+      eq(smsOutbox.lockedUntil, row.lockedUntil)
+    );
+
+    if (row.attempts > MAX_ATTEMPTS) {
+      await db
+        .update(smsOutbox)
+        .set({
+          status: "failed",
+          lastError: "max attempts",
+          lockedUntil: null,
+          updatedAt: new Date(),
+        })
+        .where(leaseGuard);
+      continue;
+    }
+
     const [tpl] = await db
       .select()
       .from(smsTemplates)
       .where(eq(smsTemplates.actionKey, row.actionKey))
       .limit(1);
-    if (!tpl) continue;
+    if (!tpl) {
+      await db
+        .update(smsOutbox)
+        .set({
+          status: "failed",
+          lastError: "missing template",
+          lockedUntil: null,
+          updatedAt: new Date(),
+        })
+        .where(leaseGuard);
+      continue;
+    }
+
     const params = Object.entries(row.parametersJson as Record<string, string>).map(
       ([name, value]) => ({ name, value: String(value) })
     );
@@ -30,23 +90,27 @@ export async function runSmsOutboxBatch(limit = 20) {
       templateId: tpl.templateId,
       parameters: params,
     });
+
     if (result.ok) {
       await db
         .update(smsOutbox)
         .set({
           status: "sent",
           providerMessageId: result.messageId,
-          attempts: row.attempts + 1,
+          lastError: null,
+          lockedUntil: null,
           updatedAt: new Date(),
         })
-        .where(eq(smsOutbox.id, row.id));
+        .where(leaseGuard);
       if (result.messageId) {
         await smsIrGetSendStatus(result.messageId);
       }
       sent += 1;
       continue;
     }
+
     if (!("error" in result)) continue;
+
     if (result.disposition === "credit_stop") {
       const { enqueueJob } = await import("../queue/internal-queue");
       await enqueueJob(
@@ -60,21 +124,27 @@ export async function runSmsOutboxBatch(limit = 20) {
         .set({
           status: "failed",
           lastError: safeErrorForStorage(result.error),
+          lockedUntil: null,
           updatedAt: new Date(),
         })
-        .where(eq(smsOutbox.id, row.id));
+        .where(leaseGuard);
       break;
     }
+
     const nextStatus = result.disposition === "retry" ? "pending" : "failed";
+    const runAfter =
+      nextStatus === "pending" ? new Date(Date.now() + backoffMs(row.attempts)) : row.runAfter;
     await db
       .update(smsOutbox)
       .set({
         status: nextStatus,
         lastError: safeErrorForStorage(result.error),
-        attempts: row.attempts + 1,
+        runAfter,
+        lockedUntil: null,
         updatedAt: new Date(),
       })
-      .where(eq(smsOutbox.id, row.id));
+      .where(leaseGuard);
   }
+
   return { ok: true, message: `sent=${sent}` };
 }
