@@ -35,15 +35,6 @@ export async function POST(request: Request) {
   if (!isValidEmailAddress(email)) {
     return NextResponse.json({ error: "invalid email" }, { status: 400 });
   }
-  const globalOk = await checkScopedRateLimit(
-    "email_subscribe_global",
-    "email_subscribe_confirm_global",
-    200
-  );
-  if (!globalOk) {
-    logServerWarn("email_subscribe", "global confirm cap reached — blocking new confirm sends only");
-    return NextResponse.json({ error: "confirm busy" }, { status: 429 });
-  }
   const emailHash = createHash("sha256").update(email).digest("hex").slice(0, 24);
   if (!(await checkScopedRateLimit(`email_sub_addr:${emailHash}`, "email_subscribe_addr", 5))) {
     return NextResponse.json({ error: "rate limit" }, { status: 429 });
@@ -97,6 +88,15 @@ export async function POST(request: Request) {
         consentedAt: null,
       })
       .where(eq(emailSubscribers.id, existing[0].id));
+    const globalOk = await checkScopedRateLimit(
+      "email_subscribe_global",
+      "email_subscribe_confirm_global",
+      200
+    );
+    if (!globalOk) {
+      logServerWarn("email_subscribe", "global confirm cap — skip enqueue only");
+      return NextResponse.json({ error: "confirm busy" }, { status: 429 });
+    }
     await enqueueEmailOutbox({
       kind: "transactional",
       toEmail: email,
@@ -124,6 +124,15 @@ export async function POST(request: Request) {
         .update(emailSubscribers)
         .set({ unsubscribeTokenHash: unsubHash })
         .where(eq(emailSubscribers.id, subscriberId));
+    }
+    const globalOkInsert = await checkScopedRateLimit(
+      "email_subscribe_global",
+      "email_subscribe_confirm_global",
+      200
+    );
+    if (!globalOkInsert) {
+      logServerWarn("email_subscribe", "global confirm cap — skip enqueue only");
+      return NextResponse.json({ error: "confirm busy" }, { status: 429 });
     }
     await enqueueEmailOutbox({
       kind: "transactional",

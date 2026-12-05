@@ -22,16 +22,20 @@ export async function ensureModuleRows(): Promise<void> {
 }
 
 export async function isModuleEnabled(key: string): Promise<boolean> {
-  const db = getDb();
-  if (!db) {
+  try {
+    const db = getDb();
+    if (!db) {
+      return false;
+    }
+    const rows = await db
+      .select()
+      .from(portraitModules)
+      .where(eq(portraitModules.key, key))
+      .limit(1);
+    return rows[0]?.enabled === true;
+  } catch {
     return false;
   }
-  const rows = await db
-    .select()
-    .from(portraitModules)
-    .where(eq(portraitModules.key, key))
-    .limit(1);
-  return rows[0]?.enabled === true;
 }
 
 export async function listModules() {

@@ -1,15 +1,16 @@
 import Link from "next/link";
+import { SiteLayout } from "../lib/site-chrome/site-layout";
 
 export default function NotFound() {
   return (
-    <div className="ai-agency" dir="rtl" lang="fa">
-      <main className="container" style={{ padding: "6rem 1rem", textAlign: "center" }}>
+    <SiteLayout>
+      <div className="container" style={{ padding: "6rem 1rem", textAlign: "center" }}>
         <h1>صفحه پیدا نشد</h1>
         <p className="mb-30">آدرس را بررسی کنید یا به صفحهٔ اصلی برگردید.</p>
-        <Link className="thm-btn form-btn" href="/index.html">
+        <Link className="thm-btn form-btn" href="/">
           بازگشت به خانه
         </Link>
-      </main>
-    </div>
+      </div>
+    </SiteLayout>
   );
 }

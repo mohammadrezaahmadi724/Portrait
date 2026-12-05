@@ -1,11 +1,5 @@
-import { buildStyleOneHtmlBuffer } from "../../lib/build-style-one-html.ts";
+import { NextResponse } from "next/server";
 
-export function GET() {
-  const body = buildStyleOneHtmlBuffer("blog-details");
-  return new Response(body, {
-    status: 200,
-    headers: {
-      "Content-Type": "text/html; charset=utf-8",
-    },
-  });
+export function GET(request: Request) {
+  return NextResponse.redirect(new URL("/blog/details", request.url), 301);
 }

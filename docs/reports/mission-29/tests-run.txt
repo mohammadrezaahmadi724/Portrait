@@ -1,0 +1,256 @@
+﻿(node:8752) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/portrait-chrome/absolutize-urls.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ absolutize href src and data-background (1.632ms)
+(node:29212) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/api/liveness-rate-limit.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ health liveness
+  ✔ in-memory rate limit allows first request (43.6851ms)
+✔ health liveness (45.4909ms)
+▶ readiness evaluation
+  ✔ cron bearer authorization (45.4856ms)
+✔ readiness evaluation (45.7492ms)
+(node:31372) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/captcha/skip-policy.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ captcha off path skips when module or form disabled (37.6637ms)
+(node:1676) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/http/client-ip.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ xff hops selects client ip (spoof, real) (0.8523ms)
+(node:16916) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/cms-site/validate-section.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ validateCmsSectionData strips oversized intro (65.2011ms)
+(node:28260) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/http/content-disposition.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ encodes quotes and parens in filename* (1.5052ms)
+(node:6412) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/export/csv-utf8-bom.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ csv utf8 bom (50.2952ms)
+(node:10096) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/export/csv-utf8-bom.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ csv injection neutralize (45.6024ms)
+(node:508) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/money/decimal-rial.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ usdToIrrRounded half-up (1.0682ms)
+(node:24292) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/email/email-address.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ sanitize email header strips CR LF (42.0343ms)
+(node:13528) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/email/subscriber-token-ops.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ unsubscribeByTokenHash without db (438.6701ms)
+✔ unsubscribeByTokenHash calls db update (0.6749ms)
+✔ confirmEmailSubscriber without db (0.4827ms)
+(node:26836) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/subscriptions/renew-billing-preview.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ renew insert row matches early-renew billing preview (54.9098ms)
+(node:27756) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/panel/page-access-eval.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ panel access checks module before user (48.9602ms)
+✔ customer portal module before user (0.5207ms)
+(node:28168) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/auth/validate-login-next.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ sanitizeLoginNextPath
+  ✔ rejects open redirects (43.4617ms)
+✔ sanitizeLoginNextPath (44.7388ms)
+(node:4264) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/auth/login-rate-limit-policy.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ per-email backoff caps at 3s (48.061ms)
+✔ login policy never enables global login block flag (0.5112ms)
+(node:30596) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/sms/map-outbox-row.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ mapSmsOutboxRow reads snake_case RETURNING (49.5914ms)
+(node:25528) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/email/campaign-guards.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ marketingCampaignCanStart requires HMAC key (51.1993ms)
+(node:15216) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/html/normalize-next-html.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ normalizeNextPageHtml
+  ✔ strips volatile next markers (50.8917ms)
+✔ normalizeNextPageHtml (52.0211ms)
+(node:29796) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/auth/otp/hash.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ otp code hmac hash deterministic (52.4862ms)
+(node:27472) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/partner/webhook-sign.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ partner webhook hmac (56.9744ms)
+(node:18324) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/subscriptions/upgrade-proration.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ early renew + upgrade charges sum of both prepaid windows (52.993ms)
+(node:28100) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/payments/zarinpal-open-statuses.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ reconcile includes expired status (45.8518ms)
+✔ isPaymentTooOldForReconcile (4.7148ms)
+(node:22436) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/subscriptions/renew-billing-preview.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ computeRenewBillingPreview
+  ✔ uses one now for preview window (45.3962ms)
+  ✔ early renew starts at previous endsAt (0.3328ms)
+✔ computeRenewBillingPreview (47.0221ms)
+(node:28944) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/email/list-unsubscribe-headers.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ RFC 8058 list-unsubscribe headers (55.2502ms)
+(node:14144) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/log/safe-error-log.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ safeErrorForStorage masks secrets in last_error payloads (69.8602ms)
+(node:13300) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/components/site-footer.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ site footer contact
+  ✔ matches baseline fixture without contact param (11.4984ms)
+  ✔ wraps phone display in bdi when contact applied (46.1935ms)
+✔ site footer contact (59.1846ms)
+(node:2192) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/site-font/registry.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ site font css empty for default pack (62.4007ms)
+✔ kalameh pack emits woff2 and persian digits in variables (0.5913ms)
+(node:26588) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/site-menu/validate-link.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ isValidSiteMenuHref
+  ✔ allows internal paths and rejects external (51.9382ms)
+✔ isValidSiteMenuHref (53.1323ms)
+(node:30500) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/site-settings/defaults.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ SITE_CONTACT_DEFAULTS parity
+  ✔ matches between defaults.ts and sync-contact.mjs (52.0912ms)
+✔ SITE_CONTACT_DEFAULTS parity (53.5215ms)
+(node:11984) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/sms/normalize-mobile.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ normalize sms.ir mobile (50.5434ms)
+(node:13696) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/sms/sms-ir-status.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ sms status 0 retries (44.7142ms)
+(node:29004) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/sms/sms-ir-status.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ sms.ir status classification (49.6584ms)
+(node:27872) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/site-settings/defaults.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ contact cache stale-while-revalidate contract
+  ✔ retains warmed value after synthetic TTL expiry (49.6755ms)
+✔ contact cache stale-while-revalidate contract (51.2821ms)
+(node:7332) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/template-activation/verify-core.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ verifyTemplateActivationFromRows matches DB-shaped row lookup (57.0451ms)
+(node:12492) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/template-activation/token-hash.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+▶ hashActivationToken
+  ✔ matches sha256 hex (50.0263ms)
+✔ hashActivationToken (51.1384ms)
+▶ verifyTemplateActivationCore
+  ✔ valid when row matches hash (6.1407ms)
+  ✔ invalid when token hash mismatch (0.5765ms)
+  ✔ invalid when module disabled (0.3456ms)
+✔ verifyTemplateActivationCore (7.4824ms)
+(node:7336) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/db/test-database-guard.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ isTestDatabaseUrl rejects query-string _test trick (44.7886ms)
+(node:23540) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/tickets/author-label.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ ticket message author label (60.165ms)
+(node:15624) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/content/article-toc.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ toc from h2 h3 (2.2461ms)
+(node:26912) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/email/unsubscribe-token.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ unsubscribe hmac token deterministic (50.1861ms)
+(node:11624) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/subscriptions/upgrade-proration.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ upgrade proration charge = price diff prorated (43.4157ms)
+▶ visual-diff
+  ✔ reports zero percent for identical png (11.4217ms)
+✔ visual-diff (12.6579ms)
+(node:24180) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/payments/zarinpal-verify-codes.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ retry -12 and -52 (0.6337ms)
+✔ -51 fails only after age threshold (0.117ms)
+(node:17936) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/payments/zarinpal-open-statuses.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ expired status is eligible for verify finalize (42.8848ms)
+ℹ tests 56
+ℹ suites 12
+ℹ pass 56
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 696.4106

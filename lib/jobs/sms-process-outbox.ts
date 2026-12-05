@@ -4,6 +4,7 @@ import { smsOutbox, smsTemplates } from "../../db/schema";
 import { isModuleEnabled } from "../modules/registry";
 import { smsIrSendVerify, smsIrGetSendStatus } from "../sms/sms-ir-client";
 import { safeErrorForStorage } from "../log/safe-error-log";
+import { mapSmsOutboxRow } from "../sms/map-outbox-row";
 
 const LEASE_MS = 5 * 60_000;
 const MAX_ATTEMPTS = 8;
@@ -19,12 +20,14 @@ export async function runSmsOutboxBatch(limit = 20) {
 
   const now = new Date();
   const leaseUntil = new Date(now.getTime() + LEASE_MS);
+  const nowIso = now.toISOString();
+  const leaseIso = leaseUntil.toISOString();
   const picked = await db.execute(sql`
     WITH picked AS (
       SELECT id FROM sms_outbox
       WHERE (
-        (status = 'pending' AND run_after <= ${now})
-        OR (status = 'sending' AND locked_until IS NOT NULL AND locked_until <= ${now})
+        (status = 'pending' AND run_after <= ${nowIso}::timestamptz)
+        OR (status = 'sending' AND locked_until IS NOT NULL AND locked_until <= ${nowIso}::timestamptz)
       )
       ORDER BY created_at ASC
       FOR UPDATE SKIP LOCKED
@@ -34,14 +37,14 @@ export async function runSmsOutboxBatch(limit = 20) {
     SET
       status = 'sending',
       attempts = s.attempts + 1,
-      locked_until = ${leaseUntil},
-      updated_at = ${now}
+      locked_until = ${leaseIso}::timestamptz,
+      updated_at = ${nowIso}::timestamptz
     FROM picked
     WHERE s.id = picked.id
     RETURNING s.*
   `);
 
-  const rows = picked as unknown as (typeof smsOutbox.$inferSelect)[];
+  const rows = (picked as unknown as Record<string, unknown>[]).map(mapSmsOutboxRow);
   let sent = 0;
 
   for (const row of rows) {

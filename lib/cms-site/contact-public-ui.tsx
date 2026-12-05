@@ -8,7 +8,7 @@ export function ContactBreadcrumb({ title }: { title: string }) {
         <div className="breadcrumb__content">
           <ul className="breadcrumb__list clearfix list-unstyled">
             <li className="breadcrumb-item">
-              <a href="/index.html">خانه</a>
+              <Link href="/">خانه</Link>
             </li>
             <li className="breadcrumb-item">{title}</li>
           </ul>

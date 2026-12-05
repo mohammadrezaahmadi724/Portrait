@@ -33,28 +33,28 @@ function destinationKey(input: { email: string; mobile: string }): string {
 
 export async function submitContactFormAction(formData: FormData) {
   if (!(await isModuleEnabled("contact_form"))) {
-    redirect("/contact.html?error=disabled");
+    redirect("/contact?error=disabled");
   }
 
   const honeypot = String(formData.get("website") ?? "").trim();
   if (honeypot) {
-    redirect("/contact.html?sent=1");
+    redirect("/contact?sent=1");
   }
 
   const startedAt = Number(formData.get("_formStartedAt") ?? 0);
   if (startedAt > 0 && Date.now() - startedAt < MIN_FILL_MS) {
-    redirect("/contact.html?error=fast");
+    redirect("/contact?error=fast");
   }
 
   const captcha = await validateAltchaForForm("contact_form", String(formData.get("altcha") ?? ""));
   if (!captcha.ok) {
-    redirect("/contact.html?error=captcha");
+    redirect("/contact?error=captcha");
   }
 
   const input = parseContactFormInput(formData);
   const v = validateContactForm(input);
   if (v.ok === false) {
-    redirect(`/contact.html?error=${v.code}`);
+    redirect(`/contact?error=${v.code}`);
   }
 
   const h = await headers();
@@ -63,11 +63,11 @@ export async function submitContactFormAction(formData: FormData) {
   const destAllowed = await checkScopedRateLimit(destKey, "contact_form_dest", 10);
   const ipAllowed = await checkIpRateLimit(ip, 30);
   if (!destAllowed || !ipAllowed) {
-    redirect("/contact.html?error=rate");
+    redirect("/contact?error=rate");
   }
 
   const db = getDb();
-  if (!db) redirect("/contact.html?error=db");
+  if (!db) redirect("/contact?error=db");
 
   const ua = shortUserAgent(h.get("user-agent") ?? "");
 
@@ -82,5 +82,5 @@ export async function submitContactFormAction(formData: FormData) {
     userAgentShort: ua,
   });
 
-  redirect("/contact.html?sent=1");
+  redirect("/contact?sent=1");
 }

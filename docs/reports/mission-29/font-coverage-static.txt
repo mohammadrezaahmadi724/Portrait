@@ -1,0 +1,16 @@
+﻿{
+  "ok": true,
+  "packs": 2
+}
+node : (node:3676) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of 
+file:///D:/had%20va%20bz1%20bz2/bz52Portrait/Portrait/lib/site-font/registry.ts is not specified and it doesn't parse 
+as CommonJS.
+At line:1 char:362
++ ... orts/mission-29/tests.md; node scripts/font-coverage.mjs 2>&1 | Out-F ...
++                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:3676) [MO...se as CommonJS.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\D:\had va bz1 bz2\bz52Portrait\Portrait\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)

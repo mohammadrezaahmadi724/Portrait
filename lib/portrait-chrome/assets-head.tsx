@@ -1,4 +1,4 @@
-export function PortraitTemplateAssets() {
+export function PortraitTemplateAssets({ variant = "index" }: { variant?: "index" | "pages" } = {}) {
   const links = [
     "/assets/css/bootstrap.min.css",
     "/assets/css/fontawesome.css",
@@ -11,7 +11,8 @@ export function PortraitTemplateAssets() {
     "/assets/css/magnific-popup.css",
     "/assets/css/jquery-ui.css",
     "/assets/css/main.css",
-    "/assets/css/portrait-index-rtl.css",
+    variant === "pages" ? "/assets/css/portrait-pages-rtl.css" : "/assets/css/portrait-index-rtl.css",
+    "/site-font.css",
   ];
   return (
     <>

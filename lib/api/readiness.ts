@@ -36,9 +36,24 @@ export type ReadinessDetailed = ReadinessPublic & {
 export async function evaluateReadiness(
   db: PortraitDb | null
 ): Promise<{ healthy: boolean; public: ReadinessPublic; detailed: ReadinessDetailed }> {
-  const dbOk = db ? await pingDatabase(db) : false;
-  const modules = await listModules();
-  const envIssues = await collectEnvValidationIssues();
+  let dbOk = false;
+  try {
+    dbOk = db ? await pingDatabase(db) : false;
+  } catch {
+    dbOk = false;
+  }
+  let modules: Awaited<ReturnType<typeof listModules>> = [];
+  let envIssues: Awaited<ReturnType<typeof collectEnvValidationIssues>> = {
+    missingRequired: [],
+    missingOptional: [],
+  };
+  try {
+    modules = await listModules();
+    envIssues = await collectEnvValidationIssues();
+  } catch {
+    modules = [];
+    envIssues = { missingRequired: ["db"], missingOptional: [] };
+  }
   const healthy = dbOk && envIssues.missingRequired.length === 0;
   const base: ReadinessPublic = {
     ok: healthy,

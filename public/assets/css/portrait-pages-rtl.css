@@ -1,6 +1,5 @@
-@import url("/site-font.css");
-
 /* Portrait inner pages RTL + YekanBakhFaNum — overrides only */
+/* site-font.css باید بعد از این فایل در layout لینک شود */
 
 @font-face {
   font-family: "Yekan Bakh FaNum VF";

@@ -24,7 +24,7 @@ export function ContactFormPublic({ captchaEnabled }: Props) {
     <div className="xb-contact-form xb-main-contact xb-border mt-50">
       <div className="form-heading text-center mb-30">
         <h3 className="title">پیام خود را بفرستید</h3>
-        <p className="sub-title clr-white">فرم زیر</p>
+        <p className="sub-title clr-white">با ما در تماس باشید</p>
       </div>
       <form action={submitContactFormAction} className="xb-contact-input-form main-contact-input-form">
         <input type="hidden" name="_formStartedAt" value={formStartedAt || ""} />
@@ -44,7 +44,7 @@ export function ContactFormPublic({ captchaEnabled }: Props) {
             <MotionField label="ایمیل" name="email" type="email" />
           </div>
           <div className="col-lg-6 col-md-6 mt-20">
-            <MotionField label="موبایل" name="mobile" />
+            <MotionField label="موبایل (اختیاری)" name="mobile" />
           </div>
           <div className="col-lg-6 col-md-6 mt-20">
             <MotionField label="موضوع *" name="subject" required />
@@ -59,7 +59,7 @@ export function ContactFormPublic({ captchaEnabled }: Props) {
         {captchaEnabled && (
           <div ref={widgetHost} style={{ marginTop: "1rem" }}>
             {/* @ts-expect-error altcha web component */}
-            <altcha-widget challengeurl="/api/altcha/challenge" />
+            <altcha-widget challenge="/api/altcha/challenge" />
           </div>
         )}
         <div className="form-submit-btn mt-35">

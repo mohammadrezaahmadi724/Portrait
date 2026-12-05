@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { SitePublicShell } from "../../lib/portrait-chrome/site-public-shell";
-import { loadCmsSitePage } from "../../lib/cms-site/load-page";
-import { loadPublicShopPlans } from "../../lib/cms-site/load-shop-plans-public";
+import { SiteLayout } from "../../../lib/site-chrome/site-layout";
+import { loadCmsSitePage } from "../../../lib/cms-site/load-page";
+import { loadPublicShopPlans } from "../../../lib/cms-site/load-shop-plans-public";
 import {
   AiChatbotBrandSection,
   AiChatbotCtaSection,
@@ -10,18 +10,17 @@ import {
   AiChatbotPricingSection,
   AiChatbotTestimonialSection,
   AiChatbotVideoSection,
-} from "../../lib/cms-site/sections/ai-chatbot-sections";
+} from "../../../lib/cms-site/sections/ai-chatbot-sections";
 
 export async function generateMetadata(): Promise<Metadata> {
   const page = await loadCmsSitePage("/ai-chatbot.html");
   return {
     title: page?.seoTitle ?? page?.title ?? "چت‌بات هوش مصنوعی | Portrait",
     description: page?.seoDescription ?? undefined,
-    alternates: page?.canonicalUrl ? { canonical: page.canonicalUrl } : undefined,
   };
 }
 
-export default async function AiChatbotHtmlPage() {
+export default async function AiChatbotPage() {
   const [page, plans] = await Promise.all([
     loadCmsSitePage("/ai-chatbot.html"),
     loadPublicShopPlans(),
@@ -29,7 +28,7 @@ export default async function AiChatbotHtmlPage() {
   const sections = page?.sections ?? [];
 
   return (
-    <SitePublicShell headerPageId="index" loginHref="/login">
+    <SiteLayout>
       <AiChatbotHeroSection sections={sections} />
       <AiChatbotVideoSection sections={sections} />
       <AiChatbotBrandSection sections={sections} />
@@ -37,6 +36,6 @@ export default async function AiChatbotHtmlPage() {
       <AiChatbotPricingSection sections={sections} plans={plans} />
       <AiChatbotFaqSection sections={sections} />
       <AiChatbotCtaSection sections={sections} />
-    </SitePublicShell>
+    </SiteLayout>
   );
 }
