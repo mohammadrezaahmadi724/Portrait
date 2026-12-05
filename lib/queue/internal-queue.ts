@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "../../db/client";
+import { safeErrorForStorage } from "../log/safe-error-log";
 import { internalQueueJobs } from "../../db/schema";
 
 const LOCK_TTL_MS = 5 * 60 * 1000;
@@ -142,7 +143,7 @@ export async function rescheduleJob(id: string, delayMs: number, error?: string)
     .set({
       status: "pending",
       runAfter,
-      lastError: error ?? null,
+      lastError: error != null ? safeErrorForStorage(error) : null,
       lockedAt: null,
       lockedBy: null,
       updatedAt: new Date(),
@@ -170,7 +171,7 @@ export async function failJob(id: string, error: string) {
     .update(internalQueueJobs)
     .set({
       status: nextStatus,
-      lastError: error,
+      lastError: safeErrorForStorage(error),
       lockedAt: null,
       lockedBy: null,
       updatedAt: new Date(),

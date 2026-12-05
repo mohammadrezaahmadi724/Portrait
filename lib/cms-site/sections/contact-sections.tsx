@@ -1,6 +1,13 @@
+import { isCaptchaRequiredForForm } from "../../captcha/settings";
 import { ContactLoginPrompt } from "../contact-public-ui";
+import { ContactFormPublic } from "../contact-form-public";
+import { isModuleEnabled } from "../../modules/registry";
 
-/** فرم تماس عمومی بدون ورود نیازمند تصمیم است؛ فقط لینک ورود. */
 export async function ContactSections() {
-  return <ContactLoginPrompt />;
+  const formOn = await isModuleEnabled("contact_form");
+  if (!formOn) {
+    return <ContactLoginPrompt />;
+  }
+  const captchaEnabled = await isCaptchaRequiredForForm("contact_form");
+  return <ContactFormPublic captchaEnabled={captchaEnabled} />;
 }

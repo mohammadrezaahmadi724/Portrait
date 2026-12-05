@@ -3,6 +3,7 @@ import { getDb } from "../../db/client";
 import { smsOutbox, smsTemplates } from "../../db/schema";
 import { isModuleEnabled } from "../modules/registry";
 import { smsIrSendVerify, smsIrGetSendStatus } from "../sms/sms-ir-client";
+import { safeErrorForStorage } from "../log/safe-error-log";
 
 export async function runSmsOutboxBatch(limit = 20) {
   if (!(await isModuleEnabled("sms"))) return { ok: false, message: "module disabled" };
@@ -56,7 +57,11 @@ export async function runSmsOutboxBatch(limit = 20) {
       );
       await db
         .update(smsOutbox)
-        .set({ status: "failed", lastError: result.error, updatedAt: new Date() })
+        .set({
+          status: "failed",
+          lastError: safeErrorForStorage(result.error),
+          updatedAt: new Date(),
+        })
         .where(eq(smsOutbox.id, row.id));
       break;
     }
@@ -65,7 +70,7 @@ export async function runSmsOutboxBatch(limit = 20) {
       .update(smsOutbox)
       .set({
         status: nextStatus,
-        lastError: result.error,
+        lastError: safeErrorForStorage(result.error),
         attempts: row.attempts + 1,
         updatedAt: new Date(),
       })

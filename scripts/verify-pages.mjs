@@ -24,16 +24,12 @@ const LOCKED_HTML = [
   "/",
   "/about.html",
   "/a.params.html",
-  "/ai-chatbot.html",
   "/ai-marketing.html",
   "/blog-details.html",
   "/blog.html",
-  "/career-details.html",
-  "/career.html",
   "/e.html",
   "/index04b9.html",
   "/privacy-policy.html",
-  "/project-details.html",
   "/project.html",
   "/service-details.html",
   "/service.html",
@@ -41,7 +37,13 @@ const LOCKED_HTML = [
   "/terms-conditions.html",
 ];
 
-const NEXT_PAGES = ["/contact.html"];
+const NEXT_PAGES = [
+  "/contact.html",
+  "/ai-chatbot.html",
+  "/career.html",
+  "/career-details.html",
+  "/project-details.html",
+];
 
 const hashBaseline = JSON.parse(fs.readFileSync(hashBaselinePath, "utf8"));
 const expectedRaw = Object.fromEntries(

@@ -4,6 +4,7 @@ import { emailOutbox } from "../../db/schema";
 import { isModuleEnabled } from "../modules/registry";
 import { sendEmailMarketing, sendEmailTransactional } from "./smtp-adapter";
 import { getSiteUrl } from "../site-url";
+import { safeErrorForStorage } from "../log/safe-error-log";
 
 const MAX_ATTEMPTS = 8;
 const BATCH = 15;
@@ -137,7 +138,7 @@ export async function runEmailOutboxBatch(limit = BATCH) {
         .update(emailOutbox)
         .set({
           status: row.attempts >= MAX_ATTEMPTS ? "failed" : "pending",
-          lastError: result.error,
+          lastError: safeErrorForStorage(result.error),
           runAfter: next,
           lockedUntil: null,
           updatedAt: new Date(),

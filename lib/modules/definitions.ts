@@ -208,7 +208,31 @@ export const PORTRAIT_MODULE_DEFINITIONS: ModuleDefinition[] = [
   {
     key: "sms_login_otp",
     label: "ورود OTP پیامکی",
-    description: "نیازمند تصمیم — پیاده‌سازی خاموش.",
+    description: "نگاشت به auth_otp؛ این کلید legacy است.",
+    defaultEnabled: false,
+  },
+  {
+    key: "auth_otp",
+    label: "OTP ایمیل و پیامک",
+    description: "کدهای یک‌بارمصرف؛ پیش‌فرض خاموش.",
+    defaultEnabled: false,
+  },
+  {
+    key: "captcha",
+    label: "کپچا خودمیزبان",
+    description: "فرم‌های عمومی و ورود؛ پیش‌فرض خاموش.",
+    defaultEnabled: false,
+  },
+  {
+    key: "contact_form",
+    label: "فرم تماس عمومی",
+    description: "ذخیره پیام و پنل مدیریت؛ پیش‌فرض خاموش.",
+    defaultEnabled: false,
+  },
+  {
+    key: "cms_projects",
+    label: "پروژه و نمونه‌کار",
+    description: "CRUD پنل و نمایش جزئیات؛ پیش‌فرض خاموش.",
     defaultEnabled: false,
   },
 ];

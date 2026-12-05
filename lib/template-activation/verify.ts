@@ -3,6 +3,7 @@ import { getDb } from "../../db/client";
 import { templateActivationTokens } from "../../db/schema";
 import { isModuleEnabled } from "../modules/registry";
 import { hashActivationToken } from "./token-hash";
+import { verifyTemplateActivationCore } from "./verify-core";
 
 export { hashActivationToken };
 
@@ -11,14 +12,23 @@ export async function verifyTemplateActivation(input: {
   token: string;
   templateProductId: string;
 }): Promise<{ valid: boolean; reason?: string }> {
-  if (!(await isModuleEnabled("template_activation_token"))) {
-    return { valid: false, reason: "module disabled" };
-  }
+  const moduleEnabled = await isModuleEnabled("template_activation_token");
   const db = getDb();
-  if (!db) return { valid: false, reason: "no db" };
+  if (!db) {
+    return verifyTemplateActivationCore({
+      ...input,
+      moduleEnabled,
+      rows: [],
+    });
+  }
   const hash = hashActivationToken(input.token);
   const rows = await db
-    .select()
+    .select({
+      domain: templateActivationTokens.domain,
+      tokenHash: templateActivationTokens.tokenHash,
+      templateProductId: templateActivationTokens.templateProductId,
+      active: templateActivationTokens.active,
+    })
     .from(templateActivationTokens)
     .where(
       and(
@@ -29,5 +39,9 @@ export async function verifyTemplateActivation(input: {
       )
     )
     .limit(1);
-  return rows[0] ? { valid: true } : { valid: false, reason: "not found" };
+  return verifyTemplateActivationCore({
+    ...input,
+    moduleEnabled,
+    rows,
+  });
 }

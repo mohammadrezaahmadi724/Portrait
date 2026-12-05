@@ -28,4 +28,5 @@ await sql`
   on conflict do nothing
 `;
 await sql.end();
-console.log("Bootstrap attempted for", email);
+const masked = email.includes("@") ? `${email.split("@")[0].slice(0, 2)}***@${email.split("@")[1]}` : "[email]";
+console.log("Bootstrap attempted for", masked);

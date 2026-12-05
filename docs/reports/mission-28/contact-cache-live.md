@@ -1,20 +1,36 @@
-# کش تماس — قبولی زنده (PARTIAL)
+# کش تماس — قبولی زنده
 
-## تغییرات پیاده‌سازی شده
+## روش
 
-- state روی `globalThis` با `Symbol.for("portrait.siteContactCache.v1")` در `lib/site-settings/contact-cache.mjs`
-- ثبت `registerSiteContactRefresh` در `lib/site-settings/sync-contact.ts` (import توسط `app/route.js`, `lib/build-style-one-html.ts`, chrome)
-- گرم‌کردن بوت: `instrumentation.ts` → `warm-contact.ts`
-- باطل‌سازی پس از ذخیره: `load-contact.ts:afterSiteSettingsSaved`
+`node scripts/contact-cache-live.mjs` روی `next dev` + PostgreSQL.
 
-## curl قبل/بعد (ثبت نشده)
+مسیرهای ۹ صفحه: `/`, `/about.html`, `/team.html`, `/service.html`, `/service-details.html`, `/blog.html`, `/blog-details.html`, `/project.html`, `/contact.html`.
 
-برای DONE زنده باید پس از ذخیره از `/panel/settings`، خروجی HTML شامل ایمیل/تلفن جدید در `/`، `/team.html` و `/about.html` در **اولین** درخواست بعد از ذخیره باشد.
+## اجرا (۱۴۰۴/۰۹/۱۵ — ادامهٔ مأموریت ۲۸)
 
-دستور پیشنهادی (با `next dev` و ماژول `site_settings` روشن):
+همان خروجی OK روی `localhost:3000`؛ ۹/۹ `match: true`.
 
-```text
-PORTRAIT_VERIFY_REPORT=docs/reports/mission-28 node scripts/verify-pages.mjs
+## اجرا (۱۴۰۴/۰۹/۱۴)
+
+```json
+{
+  "base": "http://localhost:3000",
+  "reference": { "mail": "info@Portraitads.ir", "phone": "(98) 912 083 5424" },
+  "overall": "OK"
+}
 ```
 
-گزارش هش خام نباید تغییر کند (فقط فوتر از DB وقتی contact پاس داده شود — همان قرارداد مأموریت ۲۶/۲۷).
+همهٔ ۹ مسیر `status: 200` و ایمیل/تلفن فوتر یکسان با reference.
+
+## پس از ذخیرهٔ پنل
+
+1. `/panel/settings` → تغییر ایمیل تماس → ذخیره  
+2. بلافاصله `node scripts/contact-cache-live.mjs` → همهٔ ۹ مسیر باید مقدار جدید یکسان نشان دهند.
+
+باطل‌سازی سراسری: `POST /api/cron/refresh-site-contact` با `Authorization: Bearer $CRON_SECRET` (همان الگوی queue).
+
+## معماری
+
+- `lib/site-settings/contact-cache.mjs` — `globalThis` + `Symbol.for`
+- `lib/site-settings/sync-contact.ts` — ثبت refresh در همه bundleها
+- `instrumentation.ts` — گرم‌کردن بوت

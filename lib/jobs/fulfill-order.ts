@@ -6,16 +6,12 @@ import {
   shopOrderItems,
   shopOrders,
   shopPayments,
-  shopSubscriptionRenewals,
   shopUserEntitlements,
   templateActivationTokens,
 } from "../../db/schema";
 import { createFulfillmentForOrderItem } from "../fulfillment/dispatch";
-import {
-  createSubscriptionForOrderItem,
-  previewRenewSubscriptionInTx,
-  renewSubscriptionInTx,
-} from "../subscriptions/lifecycle";
+import { createSubscriptionForOrderItem } from "../subscriptions/lifecycle";
+import { fulfillRenewOrderItemInTx } from "../subscriptions/renew-fulfill";
 import { applyWalletDelta } from "../wallet/ledger";
 import { isModuleEnabled } from "../modules/registry";
 import { isPgUniqueViolation } from "../db/pg-errors";
@@ -110,20 +106,10 @@ export async function runPostOrderPaid(orderId: string) {
 
     if (cfg.renewSubscriptionId) {
       await db.transaction(async (tx) => {
-        const now = new Date();
-        const preview = await previewRenewSubscriptionInTx(tx, cfg.renewSubscriptionId!, now);
-        const inserted = await tx
-          .insert(shopSubscriptionRenewals)
-          .values({
-            orderItemId: item.id,
-            subscriptionId: cfg.renewSubscriptionId!,
-            billingPeriodStart: preview.billingPeriodStart,
-            billingPeriodEnd: preview.billingPeriodEnd,
-          })
-          .onConflictDoNothing()
-          .returning({ id: shopSubscriptionRenewals.id });
-        if (!inserted[0]) return;
-        await renewSubscriptionInTx(tx, cfg.renewSubscriptionId!, preview, now);
+        await fulfillRenewOrderItemInTx(tx, {
+          orderItemId: item.id,
+          renewSubscriptionId: cfg.renewSubscriptionId!,
+        });
       });
     } else if (cfg.upgradeSubscriptionId && cfg.targetPlanId) {
       /* ارتقا فقط در finalize پرداخت اعمال می‌شود */

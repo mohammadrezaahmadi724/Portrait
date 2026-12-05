@@ -1,14 +1,15 @@
-import type { Metadata } from "next";
-
-export const metadata: Metadata = {
-  robots: { index: false, follow: false },
-};
+import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <main style={{ padding: "2rem", fontFamily: "sans-serif" }}>
-      <h1>404</h1>
-      <p>صفحه پیدا نشد.</p>
-    </main>
+    <div className="ai-agency" dir="rtl" lang="fa">
+      <main className="container" style={{ padding: "6rem 1rem", textAlign: "center" }}>
+        <h1>صفحه پیدا نشد</h1>
+        <p className="mb-30">آدرس را بررسی کنید یا به صفحهٔ اصلی برگردید.</p>
+        <Link className="thm-btn form-btn" href="/index.html">
+          بازگشت به خانه
+        </Link>
+      </main>
+    </div>
   );
 }

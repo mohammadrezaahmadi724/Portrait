@@ -1,23 +1,32 @@
-# Jobها و worker (مستقل از هاست)
+# Jobها و cron cPanel
 
-## اجرای فعلی
+## Endpoint صف
 
-`POST /panel/api/queue/process` با هدر `Authorization: Bearer $CRON_SECRET` — جزئیات `docs/ops/CRON.md`.
+`POST /panel/api/queue/process` با `Authorization: Bearer $CRON_SECRET` — جزئیات `docs/ops/CRON.md`.
 
-## پردازشگرهای اصلی
+## فهرست handlerها (فایل:خط تقریبی)
 
-| job | فایل |
-| --- | --- |
-| fulfill سفارش | `lib/jobs/fulfill-order.ts` |
-| outbox ایمیل | `lib/email/process-outbox.ts` |
-| outbox پیامک | `lib/jobs/sms-process-outbox.ts` |
-| reconcile زرین‌پال | `lib/jobs/reconcile-zarinpal-payments.ts` |
-| cancel stale orders | `lib/jobs/cancel-stale-orders.ts` |
-| گزارش روزانه | `lib/jobs/daily-user-staff-report.ts` |
+| Job / handler | فاصله پیشنهادی | idempotency / هم‌زمانی | فایل |
+| --- | --- | --- | --- |
+| fulfill سفارش | پس از پرداخت (event) | تراکنش + `onConflict` renewal | `lib/jobs/fulfill-order.ts:29` |
+| outbox ایمیل | هر ۲–۵ دقیقه | صف با lease | `lib/email/process-outbox.ts` |
+| outbox پیامک | هر ۲–۵ دقیقه | `SKIP LOCKED` / lease | `lib/jobs/sms-process-outbox.ts` |
+| reconcile زرین‌پال | هر ۱۵–۳۰ دقیقه | کلید dedupe پرداخت | `lib/jobs/payment-reconcile.ts` |
+| cancel stale orders | هر ۱۵ دقیقه | TTL سفارش | `lib/jobs/cancel-stale-orders.ts` |
+| partner webhook | هر ۵ دقیقه | dedupe `partner_webhook_queue` | `lib/jobs/partner-webhook-job.ts` |
+| rate limit cleanup | روزانه | حذف bucket قدیمی | `lib/jobs/rate-limit-cleanup.ts` |
+| shop weekly tehran | هفتگی | گزارش زمان‌بندی | `lib/jobs/shop-weekly-tehran.ts` |
+| order receipt notify | پس از پرداخت | یک‌بار per order | `lib/jobs/order-receipt-notify.ts` |
+| ensure recurring | هر ۶ ساعت | قفل اشتراک | `lib/jobs/ensure-recurring.ts` |
+| گزارش روزانه پرسنل | روزانه | job داخلی | `lib/jobs/daily-user-staff-report.ts` |
+| shop queue handlers | همراه process-queue | ساعت/قیمت/کانال | `lib/jobs/shop-queue-handlers.ts:21` |
 
-## گزینه‌های تولید (نیازمند تصمیم)
+## اجرای دستی
 
-1. **Cron بیرونی** هر N دقیقه endpoint صف را صدا بزند (idempotent با قفل DB).
-2. **فرایند بلندمدت** همان handlers را در حلقه با sleep فراخوانی کند.
+`node scripts/run-jobs-once.mjs` (SSH)
 
-هم‌زمانی: handlerها باید با `SKIP LOCKED` / idempotency key امن بمانند؛ جزئیات per-job در کد همان فایل.
+## نمونه crontab (بدون secret واقعی)
+
+```cron
+*/5 * * * * curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://example.com/panel/api/queue/process
+```

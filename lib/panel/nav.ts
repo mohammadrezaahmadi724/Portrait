@@ -7,6 +7,10 @@ export type PanelNavItem = {
 export const PANEL_NAV: PanelNavItem[] = [
   { href: "/panel", label: "داشبورد", moduleKey: "auth_temp" },
   { href: "/panel/settings", label: "تنظیمات", moduleKey: "site_settings" },
+  { href: "/panel/settings/font", label: "فونت سایت", moduleKey: "site_settings" },
+  { href: "/panel/settings/otp", label: "OTP", moduleKey: "auth_otp" },
+  { href: "/panel/settings/captcha", label: "کپچا", moduleKey: "captcha" },
+  { href: "/panel/contact-messages", label: "پیام تماس", moduleKey: "contact_form" },
   { href: "/panel/cms/site-pages", label: "صفحه‌های سایت", moduleKey: "cms_site_pages" },
   { href: "/panel/cms/menu", label: "منوی هدر", moduleKey: "site_menu" },
   { href: "/panel/cms/pages", label: "صفحات CMS", moduleKey: "cms_pages" },

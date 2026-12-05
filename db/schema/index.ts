@@ -23,3 +23,4 @@ export * from "./notifications";
 export * from "./sms";
 export * from "./email-marketing";
 export * from "./site-settings";
+export * from "./portrait-m28";

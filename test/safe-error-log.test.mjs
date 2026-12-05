@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import test from "node:test";
 
-describe("safeErrorForLog", () => {
-  it("masks email and database url", async () => {
-    const { safeErrorForLog } = await import("../lib/log/safe-error-log.ts");
-    const out = safeErrorForLog(new Error("fail smtp://user:pass@host db postgres://u:p@h/db"));
-    assert.doesNotMatch(out, /pass@host/);
-    assert.match(out, /\[smtp-url\]/);
-  });
+test("safeErrorForStorage masks secrets in last_error payloads", async () => {
+  const { safeErrorForStorage } = await import("../lib/log/safe-error-log.ts");
+  const msg =
+    "smtp://user:pass@host ok Bearer abcdefghijklmnopqrstuvwxyz012345 info@test.com +989120835424";
+  const out = safeErrorForStorage(msg);
+  assert.ok(!out.includes("info@test.com"));
+  assert.ok(!out.includes("smtp://user"));
+  assert.match(out, /\[email\]/);
 });

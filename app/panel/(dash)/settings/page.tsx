@@ -43,6 +43,9 @@ export default async function SiteSettingsPage({
   return (
     <>
       <h2 style={{ marginTop: 0 }}>تنظیمات</h2>
+      <p className="panel-muted">
+        <a href="/panel/settings/font">فونت سایت</a>
+      </p>
       {error === "module" && <p className="panel-warn">ماژول تنظیمات سایت خاموش است.</p>}
       {error === "db" && <p className="panel-warn">پایگاه داده در دسترس نیست.</p>}
       {error === "validation" && <p className="panel-warn">ورودی نامعتبر است.</p>}
