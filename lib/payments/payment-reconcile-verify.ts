@@ -5,6 +5,11 @@ import { zarinpalVerifyDetailed } from "./zarinpal-adapter";
 import { finalizeVerifiedPaymentInTx } from "./service";
 import { isZarinpalVerifySuccessCode, paymentAgeMinutes } from "./zarinpal-verify-codes";
 import { zarinpalReconcileMinAgeMinutes } from "./zarinpal-env";
+import { ZARINPAL_OPEN_PAYMENT_STATUSES } from "./zarinpal-open-statuses";
+
+export function zarinpalReconcileCandidateStatuses() {
+  return [...ZARINPAL_OPEN_PAYMENT_STATUSES];
+}
 
 async function applyVerifySuccess(
   tx: PortraitDbTx,
@@ -56,7 +61,7 @@ export async function reconcilePendingZarinpalPayments(limit = 50) {
     .where(
       and(
         eq(shopPayments.gateway, "zarinpal"),
-        inArray(shopPayments.status, ["initiated", "verify_pending"]),
+        inArray(shopPayments.status, zarinpalReconcileCandidateStatuses()),
         lt(shopPayments.createdAt, cutoff)
       )
     )
@@ -115,7 +120,7 @@ export async function reconcilePendingZarinpalPayments(limit = 50) {
         .where(
           and(
             eq(shopPayments.id, payment.id),
-            inArray(shopPayments.status, ["initiated", "verify_pending"])
+            inArray(shopPayments.status, zarinpalReconcileCandidateStatuses())
           )
         );
     }

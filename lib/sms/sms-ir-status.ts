@@ -3,7 +3,8 @@ export type SmsIrSendDisposition = "success" | "retry" | "permanent_fail" | "cre
 
 export function classifySmsIrStatus(status: number, httpStatus: number): SmsIrSendDisposition {
   if (httpStatus === 429) return "retry";
-  if (status === 1 || status === 200) return "success";
+  if (status === 0) return "retry";
+  if (status === 1) return "success";
   if (status === 20) return "retry";
   if (status === 102) return "credit_stop";
   if (status === 113 || status === 114) return "permanent_fail";

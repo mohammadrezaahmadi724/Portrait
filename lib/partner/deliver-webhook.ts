@@ -1,12 +1,11 @@
 import { signPartnerWebhook } from "./webhook-outbound";
 
-export async function deliverPartnerWebhook(input: {
+export async function deliverPartnerWebhookHttp(input: {
   url: string;
   secret: string;
   event: string;
   payload: unknown;
-  attempt: number;
-}) {
+}): Promise<{ ok: boolean; status: number }> {
   const timestamp = String(Math.floor(Date.now() / 1000));
   const body = JSON.stringify({
     event: input.event,
@@ -14,8 +13,6 @@ export async function deliverPartnerWebhook(input: {
     timestamp,
   });
   const signature = signPartnerWebhook(body, input.secret, timestamp);
-  const backoffMs = Math.min(60_000, 1000 * 2 ** input.attempt);
-  await new Promise((r) => setTimeout(r, backoffMs));
   const res = await fetch(input.url, {
     method: "POST",
     headers: {
@@ -27,4 +24,8 @@ export async function deliverPartnerWebhook(input: {
     signal: AbortSignal.timeout(20_000),
   });
   return { ok: res.ok, status: res.status };
+}
+
+export function partnerWebhookBackoffMs(attempt: number): number {
+  return Math.min(3600_000, 1000 * 2 ** Math.min(attempt, 8));
 }

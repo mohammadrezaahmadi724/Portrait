@@ -1,8 +1,15 @@
-import { redirect } from "next/navigation";
-import { guardPanelPage } from "./page-access";
+import { notFound, redirect } from "next/navigation";
+import { getPanelUser } from "./auth-context";
+import { isModuleEnabled } from "../modules/registry";
 
 export async function guardCustomerPortal(moduleKey: string) {
-  const user = await guardPanelPage(moduleKey);
+  if (!(await isModuleEnabled(moduleKey))) {
+    notFound();
+  }
+  const user = await getPanelUser();
+  if (!user) {
+    redirect("/panel/login");
+  }
   if (user.role !== "customer") {
     redirect("/panel");
   }

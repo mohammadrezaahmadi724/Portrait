@@ -1,12 +1,8 @@
-import { createHmac } from "crypto";
 import { getDb } from "../../db/client";
 import { internalQueueJobs } from "../../db/schema";
 import { isModuleEnabled } from "../modules/registry";
 
-export function signPartnerWebhook(body: string, secret: string, timestamp: string): string {
-  const payload = `${timestamp}.${body}`;
-  return createHmac("sha256", secret).update(payload).digest("hex");
-}
+export { signPartnerWebhook } from "./webhook-sign";
 
 export async function enqueuePartnerWebhook(input: {
   partnerId: string;
@@ -20,7 +16,7 @@ export async function enqueuePartnerWebhook(input: {
   await db.insert(internalQueueJobs).values({
     jobType: "partner_webhook_deliver",
     dedupeKey: input.dedupeKey,
-    payload: input,
+    payload: { ...input, attempt: 0 },
     status: "pending",
     runAfter: new Date(),
   });

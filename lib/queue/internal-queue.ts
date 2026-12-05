@@ -133,6 +133,23 @@ export async function requeueJobModuleDisabled(id: string, delayMs = 300_000) {
   `);
 }
 
+export async function rescheduleJob(id: string, delayMs: number, error?: string) {
+  const db = getDb();
+  if (!db) return;
+  const runAfter = new Date(Date.now() + delayMs);
+  await db
+    .update(internalQueueJobs)
+    .set({
+      status: "pending",
+      runAfter,
+      lastError: error ?? null,
+      lockedAt: null,
+      lockedBy: null,
+      updatedAt: new Date(),
+    })
+    .where(eq(internalQueueJobs.id, id));
+}
+
 export async function failJob(id: string, error: string) {
   const db = getDb();
   if (!db) {

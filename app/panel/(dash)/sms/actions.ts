@@ -22,19 +22,24 @@ export async function saveSmsTemplateMapping(formData: FormData) {
     .filter(Boolean);
   const map: Record<string, string> = {};
   for (const n of paramNames) map[n] = n;
-  await db
-    .insert(smsTemplates)
-    .values({ actionKey, templateId, parameterMapJson: map })
-    .onConflictDoUpdate({
-      target: smsTemplates.actionKey,
-      set: { templateId, parameterMapJson: map, updatedAt: new Date() },
-    });
-  await writeShopAdminAudit({
-    actorUserId: admin.id,
-    entity: "sms_templates",
-    entityId: actionKey,
-    action: "upsert",
-    after: { templateId, parameterMapJson: map },
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(smsTemplates)
+      .values({ actionKey, templateId, parameterMapJson: map })
+      .onConflictDoUpdate({
+        target: smsTemplates.actionKey,
+        set: { templateId, parameterMapJson: map, updatedAt: new Date() },
+      });
+    await writeShopAdminAudit(
+      {
+        actorUserId: admin.id,
+        entity: "sms_templates",
+        entityId: actionKey,
+        action: "upsert",
+        after: { templateId, parameterMapJson: map },
+      },
+      tx
+    );
   });
   revalidatePath("/panel/sms");
 }

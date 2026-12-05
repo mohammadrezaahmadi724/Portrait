@@ -21,6 +21,7 @@ import { isPgUniqueViolation } from "../db/pg-errors";
 import { encryptTemplateActivationPlain } from "../tokens/template-token-crypto";
 import { OrderEngineError } from "../store/order-errors";
 import { enqueuePartnerWebhook } from "../partner/webhook-outbound";
+import { notifyPanelUser } from "../notifications/in-app";
 
 const manualProductTypes = ["sim_card", "gift_card", "virtual_number"];
 
@@ -163,12 +164,21 @@ export async function runPostOrderPaid(orderId: string) {
       )
       .limit(1);
     if (!open[0]) {
-      await db
+      const [done] = await db
         .update(shopOrders)
         .set({ status: "completed", updatedAt: new Date() })
         .where(
           and(eq(shopOrders.id, orderId), eq(shopOrders.status, "fulfillment"))
-        );
+        )
+        .returning();
+      if (done?.userId) {
+        await notifyPanelUser({
+          userId: done.userId,
+          kind: "order_delivered",
+          title: "تحویل سفارش",
+          body: `سفارش ${orderId} تکمیل شد.`,
+        });
+      }
     }
   }
 

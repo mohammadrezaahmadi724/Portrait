@@ -6,7 +6,8 @@ import {
   checkScopedRateLimit,
 } from "../../../../lib/rate-limit/ip-bucket";
 import { isTrustProxyEnabled } from "../../../../lib/http/client-ip";
-import { createHash } from "crypto";
+import { readSessionFromCookies } from "../../../../lib/auth/session-cookie";
+import { ensureAnonymousSessionCookie } from "../../../../lib/auth/anonymous-session";
 
 export async function POST(request: Request) {
   const parsed = await parseJsonBody<{
@@ -17,10 +18,19 @@ export async function POST(request: Request) {
   if (!parsed.ok) {
     return NextResponse.json({ valid: false, reason: "invalid json" }, { status: 400 });
   }
-  const domain = String(parsed.data.domain ?? "");
+  const domain = String(parsed.data.domain ?? "").trim().toLowerCase();
   const token = String(parsed.data.token ?? "");
-  const tokenScope = createHash("sha256").update(`${domain}:${token}`).digest("hex").slice(0, 32);
-  const scopedOk = await checkScopedRateLimit(tokenScope, "template_verify", 30);
+  const templateProductId = String(parsed.data.templateProductId ?? "");
+  if (!domain || !token || !templateProductId) {
+    return NextResponse.json({ valid: false, reason: "invalid" }, { status: 400 });
+  }
+  const panelSession = await readSessionFromCookies();
+  const anonId = panelSession?.sid ?? (await ensureAnonymousSessionCookie());
+  if (!anonId) {
+    return NextResponse.json({ valid: false, reason: "session required" }, { status: 403 });
+  }
+  const scope = `dom:${domain}:sess:${anonId}`;
+  const scopedOk = await checkScopedRateLimit(scope, "template_verify", 30);
   if (!scopedOk) {
     return NextResponse.json({ valid: false, reason: "rate limit" }, { status: 429 });
   }
@@ -31,10 +41,6 @@ export async function POST(request: Request) {
     if (!(await checkIpRateLimit(bucket, 30))) {
       return NextResponse.json({ valid: false, reason: "rate limit" }, { status: 429 });
     }
-  }
-  const templateProductId = String(parsed.data.templateProductId ?? "");
-  if (!domain || !token || !templateProductId) {
-    return NextResponse.json({ valid: false, reason: "invalid" }, { status: 400 });
   }
   const result = await verifyTemplateActivation({ domain, token, templateProductId });
   return NextResponse.json(result);

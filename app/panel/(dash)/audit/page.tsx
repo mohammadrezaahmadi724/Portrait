@@ -8,7 +8,7 @@ export default async function AuditViewerPage({
 }: {
   searchParams: Promise<{ entity?: string }>;
 }) {
-  await guardPanelPage("reports");
+  await guardPanelPage("audit_log");
   const { entity } = await searchParams;
   const db = getDb();
   const rows = db

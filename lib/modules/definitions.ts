@@ -170,6 +170,12 @@ export const PORTRAIT_MODULE_DEFINITIONS: ModuleDefinition[] = [
     defaultEnabled: false,
   },
   {
+    key: "audit_log",
+    label: "ممیزی و خروجی CSV",
+    description: "نمایشگر audit و export ادمین.",
+    defaultEnabled: false,
+  },
+  {
     key: "sms_login_otp",
     label: "ورود OTP پیامکی",
     description: "نیازمند تصمیم — پیاده‌سازی خاموش.",

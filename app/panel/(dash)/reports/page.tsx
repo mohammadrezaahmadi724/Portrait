@@ -94,9 +94,18 @@ export default async function ReportsPage() {
       <div className="panel-card">
         <h3>بار سرور</h3>
         <p>{loads[0]?.status ?? "measured"}</p>
-        <pre style={{ fontSize: "0.75rem" }}>
-          {JSON.stringify(liveMetrics, null, 2)}
-        </pre>
+        {liveMetrics && (
+          <table style={{ width: "100%", fontSize: "0.85rem" }}>
+            <tbody>
+              {Object.entries(liveMetrics as Record<string, unknown>).map(([k, v]) => (
+                <tr key={k}>
+                  <td>{k}</td>
+                  <td>{typeof v === "object" ? JSON.stringify(v) : String(v)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
       <form className="panel-card" action={enqueueDailyReportAction}>
         <h3>گزارش روزانه (صف)</h3>
@@ -141,9 +150,22 @@ export default async function ReportsPage() {
             })()}
           </svg>
         )}
-        <pre style={{ whiteSpace: "pre-wrap", fontSize: "0.8rem" }}>
-          {reports.map((r) => JSON.stringify(r.outputJson, null, 2)).join("\n---\n")}
-        </pre>
+        {reports.map((r) => {
+          const out = (r.outputJson ?? {}) as Record<string, unknown>;
+          return (
+            <table key={r.id} style={{ width: "100%", fontSize: "0.8rem", marginBottom: "1rem" }}>
+              <caption>{r.reportDate?.toString() ?? r.id}</caption>
+              <tbody>
+                {Object.entries(out).map(([k, v]) => (
+                  <tr key={k}>
+                    <td>{k}</td>
+                    <td>{typeof v === "object" ? JSON.stringify(v) : String(v)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          );
+        })}
       </div>
     </>
   );

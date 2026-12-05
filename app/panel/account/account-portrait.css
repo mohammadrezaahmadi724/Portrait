@@ -32,6 +32,28 @@
   padding: 0.35rem 0;
 }
 
+@media (max-width: 768px) {
+  .portrait-account .panel-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    max-height: 4.5rem;
+    overflow: hidden;
+  }
+  .portrait-account .panel-nav.is-open {
+    max-height: none;
+  }
+  .portrait-account .panel-nav-toggle {
+    display: block;
+    width: 100%;
+    margin-bottom: 0.5rem;
+  }
+}
+
+.portrait-account .panel-nav-toggle {
+  display: none;
+}
+
 .portrait-account .portrait-account-main .panel-card {
   background: rgba(255, 255, 255, 0.06);
 }

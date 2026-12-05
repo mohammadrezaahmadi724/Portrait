@@ -13,8 +13,7 @@ import {
   checkUserRateLimit,
 } from "../../../../lib/rate-limit/ip-bucket";
 import { isTrustProxyEnabled } from "../../../../lib/http/client-ip";
-import { createHash } from "crypto";
-import { readSessionFromCookies } from "../../../../lib/auth/session-cookie";
+import { ensureAnonymousSessionCookie } from "../../../../lib/auth/anonymous-session";
 
 export async function submitServiceRequest(formData: FormData) {
   if (!(await isModuleEnabled("request_engine"))) {
@@ -26,14 +25,11 @@ export async function submitServiceRequest(formData: FormData) {
       throw new Error("rate limit");
     }
   } else {
-    const session = await readSessionFromCookies();
-    const email = String(formData.get("contactEmail") ?? "").trim().toLowerCase();
-    const scope = session
-      ? `sid:${session.sid}`
-      : email
-        ? `email:${createHash("sha256").update(email).digest("hex").slice(0, 24)}`
-        : `anon:${createHash("sha256").update(String(formData.get("title"))).digest("hex").slice(0, 16)}`;
-    if (!(await checkScopedRateLimit(scope, "service_request", 10))) {
+    const anon = await ensureAnonymousSessionCookie();
+    if (!anon) {
+      throw new Error("session required");
+    }
+    if (!(await checkScopedRateLimit(`anon:${anon}`, "service_request", 10))) {
       throw new Error("rate limit");
     }
   }

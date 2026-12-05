@@ -46,27 +46,35 @@ export async function saveCategory(formData: FormData) {
     enabled: formData.get("enabled") === "on",
     sortOrder: Number(formData.get("sortOrder") ?? 0),
   };
-  if (id) {
-    const before = await db.select().from(shopCategories).where(eq(shopCategories.id, id)).limit(1);
-    const [after] = await db.update(shopCategories).set(values).where(eq(shopCategories.id, id)).returning();
-    await writeShopAdminAudit({
-      actorUserId: admin.id,
-      entity: "shop_categories",
-      entityId: id,
-      action: "update",
-      before: before[0],
-      after,
-    });
-  } else {
-    const [after] = await db.insert(shopCategories).values(values).returning();
-    await writeShopAdminAudit({
-      actorUserId: admin.id,
-      entity: "shop_categories",
-      entityId: after.id,
-      action: "create",
-      after,
-    });
-  }
+  await db.transaction(async (tx) => {
+    if (id) {
+      const before = await tx.select().from(shopCategories).where(eq(shopCategories.id, id)).limit(1);
+      const [after] = await tx.update(shopCategories).set(values).where(eq(shopCategories.id, id)).returning();
+      await writeShopAdminAudit(
+        {
+          actorUserId: admin.id,
+          entity: "shop_categories",
+          entityId: id,
+          action: "update",
+          before: before[0],
+          after,
+        },
+        tx
+      );
+    } else {
+      const [after] = await tx.insert(shopCategories).values(values).returning();
+      await writeShopAdminAudit(
+        {
+          actorUserId: admin.id,
+          entity: "shop_categories",
+          entityId: after.id,
+          action: "create",
+          after,
+        },
+        tx
+      );
+    }
+  });
   revalidatePath("/panel/store");
 }
 
@@ -139,24 +147,29 @@ export async function savePlan(formData: FormData) {
   if (delivery !== "prebuilt" && delivery !== "buyer_email_activation") {
     throw new Error("invalid account delivery type");
   }
-  const [after] = await db
-    .insert(shopPlans)
-    .values({
-      productId: String(formData.get("productId")),
-      name: String(formData.get("name")),
-      durationDays: Number(formData.get("durationDays") ?? 30),
-      accountDeliveryType: delivery,
-      currency: String(formData.get("currency") ?? "IRR"),
-      priceAmount: BigInt(String(formData.get("priceAmount") ?? "0")),
-      enabled: formData.get("enabled") === "on",
-    })
-    .returning();
-  await writeShopAdminAudit({
-    actorUserId: admin.id,
-    entity: "shop_plans",
-    entityId: after.id,
-    action: "create",
-    after,
+  await db.transaction(async (tx) => {
+    const [after] = await tx
+      .insert(shopPlans)
+      .values({
+        productId: String(formData.get("productId")),
+        name: String(formData.get("name")),
+        durationDays: Number(formData.get("durationDays") ?? 30),
+        accountDeliveryType: delivery,
+        currency: String(formData.get("currency") ?? "IRR"),
+        priceAmount: BigInt(String(formData.get("priceAmount") ?? "0")),
+        enabled: formData.get("enabled") === "on",
+      })
+      .returning();
+    await writeShopAdminAudit(
+      {
+        actorUserId: admin.id,
+        entity: "shop_plans",
+        entityId: after.id,
+        action: "create",
+        after,
+      },
+      tx
+    );
   });
   revalidatePath("/panel/store");
 }
@@ -165,25 +178,30 @@ export async function saveEntitlementDef(formData: FormData) {
   if (!(await isModuleEnabled("store"))) throw new Error("module disabled");
   const admin = await requirePanelAction("store_admin");
   const db = dbOrThrow();
-  const [after] = await db
-    .insert(shopEntitlementDefinitions)
-    .values({
-      productId: String(formData.get("productId")) || null,
-      planId: String(formData.get("planId")) || null,
-      label: String(formData.get("label")),
-      quotaTotal: formData.get("quotaTotal") ? Number(formData.get("quotaTotal")) : null,
-      durationDays: formData.get("durationDays")
-        ? Number(formData.get("durationDays"))
-        : null,
-      serviceLevel: String(formData.get("serviceLevel") ?? "") || null,
-    })
-    .returning();
-  await writeShopAdminAudit({
-    actorUserId: admin.id,
-    entity: "shop_entitlement_definitions",
-    entityId: after.id,
-    action: "create",
-    after,
+  await db.transaction(async (tx) => {
+    const [after] = await tx
+      .insert(shopEntitlementDefinitions)
+      .values({
+        productId: String(formData.get("productId")) || null,
+        planId: String(formData.get("planId")) || null,
+        label: String(formData.get("label")),
+        quotaTotal: formData.get("quotaTotal") ? Number(formData.get("quotaTotal")) : null,
+        durationDays: formData.get("durationDays")
+          ? Number(formData.get("durationDays"))
+          : null,
+        serviceLevel: String(formData.get("serviceLevel") ?? "") || null,
+      })
+      .returning();
+    await writeShopAdminAudit(
+      {
+        actorUserId: admin.id,
+        entity: "shop_entitlement_definitions",
+        entityId: after.id,
+        action: "create",
+        after,
+      },
+      tx
+    );
   });
   revalidatePath("/panel/store");
 }
@@ -200,20 +218,25 @@ export async function saveDownloadAsset(formData: FormData) {
     throw new Error("path outside storage root");
   }
   const db = dbOrThrow();
-  const [after] = await db
-    .insert(shopDownloadAssets)
-    .values({
-      productId: String(formData.get("productId")),
-      storagePath,
-      fileName: String(formData.get("fileName")),
-    })
-    .returning();
-  await writeShopAdminAudit({
-    actorUserId: admin.id,
-    entity: "shop_download_assets",
-    entityId: after.id,
-    action: "create",
-    after,
+  await db.transaction(async (tx) => {
+    const [after] = await tx
+      .insert(shopDownloadAssets)
+      .values({
+        productId: String(formData.get("productId")),
+        storagePath,
+        fileName: String(formData.get("fileName")),
+      })
+      .returning();
+    await writeShopAdminAudit(
+      {
+        actorUserId: admin.id,
+        entity: "shop_download_assets",
+        entityId: after.id,
+        action: "create",
+        after,
+      },
+      tx
+    );
   });
   revalidatePath("/panel/store");
 }

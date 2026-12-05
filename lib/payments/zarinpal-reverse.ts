@@ -18,8 +18,7 @@ export async function reverseZarinpalPayment(input: {
   if (process.env.ZARINPAL_REVERSE_ENABLED !== "true") {
     return { ok: false as const, message: "ZARINPAL_REVERSE_ENABLED not true" };
   }
-  const expected = input.paymentId.slice(0, 8);
-  if (input.confirmToken !== expected) {
+  if (input.confirmToken !== input.paymentId) {
     return { ok: false as const, message: "confirm token mismatch" };
   }
   const db = getDb();
@@ -34,12 +33,17 @@ export async function reverseZarinpalPayment(input: {
   }
   const verifiedAt = payment.verifiedAt ?? payment.createdAt;
   if (Date.now() - verifiedAt.getTime() > REVERSE_WINDOW_MS) {
-    await db.insert(internalQueueJobs).values({
-      jobType: "manual_refund_queue",
-      payload: { paymentId: payment.id, reason: "reverse_window_expired" },
-      status: "pending",
-      dedupeKey: `manual-refund-${payment.id}`,
-    });
+    await db
+      .insert(internalQueueJobs)
+      .values({
+        jobType: "manual_refund_queue",
+        payload: { paymentId: payment.id, reason: "reverse_window_expired" },
+        status: "pending",
+        dedupeKey: `manual-refund-${payment.id}`,
+      })
+      .onConflictDoNothing({
+        target: [internalQueueJobs.jobType, internalQueueJobs.dedupeKey],
+      });
     return { ok: false as const, message: "window expired; queued manual refund" };
   }
   const out = await zarinpalReversePayment(payment.authority);

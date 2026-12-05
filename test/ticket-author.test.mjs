@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-test("ticket message author label", () => {
-  const ticketUserId = "u1";
-  const label = (authorUserId, ticketUserId) =>
-    authorUserId === ticketUserId ? "شما" : "پشتیبانی";
-  assert.equal(label("u1", ticketUserId), "شما");
-  assert.equal(label("staff", ticketUserId), "پشتیبانی");
+test("ticket message author label", async () => {
+  const { ticketMessageAuthorLabel } = await import("../lib/tickets/author-label.ts");
+  assert.equal(ticketMessageAuthorLabel("u1", "u1"), "شما");
+  assert.equal(ticketMessageAuthorLabel("staff", "u1"), "پشتیبانی");
 });

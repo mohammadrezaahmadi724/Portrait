@@ -37,20 +37,22 @@ export async function replyStaffTicket(formData: FormData) {
     .where(eq(supportTickets.id, ticketId))
     .limit(1);
   if (!ticket) throw new Error("not found");
-  await db.insert(supportTicketMessages).values({
-    ticketId,
-    authorUserId: staff.id,
-    body,
-  });
-  await db
-    .update(supportTickets)
-    .set({ status: "answered", updatedAt: new Date() })
-    .where(eq(supportTickets.id, ticketId));
-  await notifyPanelUser({
-    userId: ticket.userId,
-    kind: "ticket_reply",
-    title: "پاسخ تیکت",
-    body: ticket.subject,
+  await db.transaction(async (tx) => {
+    await tx.insert(supportTicketMessages).values({
+      ticketId,
+      authorUserId: staff.id,
+      body,
+    });
+    await tx
+      .update(supportTickets)
+      .set({ status: "answered", updatedAt: new Date() })
+      .where(eq(supportTickets.id, ticketId));
+    await notifyPanelUser({
+      userId: ticket.userId,
+      kind: "ticket_reply",
+      title: "پاسخ تیکت",
+      body: ticket.subject,
+    });
   });
   revalidatePath("/panel/tickets");
   revalidatePath(`/panel/account/tickets/${ticketId}`);

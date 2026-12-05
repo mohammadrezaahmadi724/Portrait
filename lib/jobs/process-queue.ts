@@ -36,6 +36,10 @@ const JOB_MODULES: Record<string, string> = {
   cancel_stale_pending_orders: "store",
   telegram_update: "messenger_bots",
   telegram_processed_updates_cleanup: "messenger_bots",
+  partner_webhook_deliver: "partner_webhooks",
+  sms_outbox_process: "sms",
+  manual_refund_queue: "payments",
+  sms_credit_stop_alert: "sms",
 };
 
 export async function processQueueBatch(workerId: string, limit = 5) {
@@ -125,6 +129,39 @@ export async function processQueueBatch(workerId: string, limit = 5) {
           "../telegram/processed-cleanup"
         );
         await runTelegramProcessedUpdatesCleanup();
+      } else if (job.jobType === "partner_webhook_deliver") {
+        const { runPartnerWebhookDeliver } = await import("./partner-webhook-job");
+        const out = await runPartnerWebhookDeliver(
+          job.payload as { partnerId?: string; event?: string; payload?: unknown; attempt?: number },
+          job.id
+        );
+        if (!out.ok && out.retryMs) {
+          results.push({ id: job.id, jobType: job.jobType, ok: false });
+          continue;
+        }
+        if (!out.ok) {
+          await failJob(job.id, out.message);
+          results.push({ id: job.id, jobType: job.jobType, ok: false });
+          continue;
+        }
+      } else if (job.jobType === "sms_outbox_process") {
+        const { runSmsOutboxBatch } = await import("./sms-process-outbox");
+        await runSmsOutboxBatch();
+      } else if (job.jobType === "manual_refund_queue") {
+        /* ثبت صف = پیگیری دستی؛ بدون session ادمین در worker */
+      } else if (job.jobType === "sms_credit_stop_alert") {
+        const db = (await import("../../db/client")).getDb();
+        if (db) {
+          const { notificationOutbox } = await import("../../db/schema");
+          await db.insert(notificationOutbox).values({
+            channel: "email",
+            recipient: process.env.ADMIN_ALERT_EMAIL ?? "admin@localhost",
+            subject: "sms.ir credit stop",
+            body: String((job.payload as { error?: string }).error ?? ""),
+            status: "queued",
+            metadata: { send: false },
+          });
+        }
       }
       await completeJob(job.id);
       results.push({ id: job.id, jobType: job.jobType, ok: true });

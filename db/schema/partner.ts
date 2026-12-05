@@ -14,6 +14,8 @@ export const partnerApps = pgTable("partner_apps", {
   tokenHash: text("token_hash").notNull(),
   rateLimitPerMinute: integer("rate_limit_per_minute").notNull().default(60),
   enabled: boolean("enabled").notNull().default(true),
+  webhookUrl: text("webhook_url"),
+  webhookSecretCiphertext: text("webhook_secret_ciphertext"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

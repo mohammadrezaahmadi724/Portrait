@@ -6,6 +6,7 @@ import { supportTicketMessages, supportTickets } from "../../../../../db/schema"
 import { formatTehranFa } from "../../../../../lib/datetime/format-tehran-fa";
 import { guardCustomerPortal } from "../../../../../lib/panel/customer-access";
 import { replyCustomerTicket } from "../actions";
+import { ticketMessageAuthorLabel } from "../../../../../lib/tickets/author-label";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -48,7 +49,7 @@ export default async function CustomerTicketDetailPage({
         <div key={m.id} className="panel-card" style={{ marginBottom: "0.75rem" }}>
           <p className="panel-muted" style={{ margin: "0 0 0.5rem" }}>
             {formatTehranFa(m.createdAt)}
-            {m.authorUserId === ticket.userId ? " — شما" : " — پشتیبانی"}
+            {ticketMessageAuthorLabel(m.authorUserId, ticket.userId)}
           </p>
           <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{m.body}</p>
         </div>

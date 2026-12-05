@@ -37,7 +37,13 @@ export async function enqueueShopWeeklyTehranOpenCheck(
   if (!db) return;
   const rows = await db.select().from(shopSchedules).limit(1);
   const sched = rows[0];
-  if (!sched || sched.forcedClosed) return;
-  if (!isOpenByWeeklyJson(sched.weeklyJson)) return;
+  if (!sched) return;
+  const openNow = isOpenByWeeklyJson(sched.weeklyJson);
+  if (!openNow) {
+    const { setShopForcedClosed } = await import("../store/shop-sales");
+    await setShopForcedClosed(true);
+    return;
+  }
+  if (!sched.forcedClosed) return;
   await enqueueJob(openJobType, { source: "weekly_tehran" }, new Date(), dedupeKey);
 }

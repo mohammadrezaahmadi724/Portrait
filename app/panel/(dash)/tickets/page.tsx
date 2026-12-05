@@ -3,7 +3,7 @@ import { ticketDepartments } from "../../../../db/schema";
 import { guardPanelPage } from "../../../../lib/panel/page-access";
 import { getPanelUser } from "../../../../lib/panel/auth-context";
 import { listTicketsForStaffUser } from "../../../../lib/tickets/staff-scope";
-import { createDepartment } from "./actions";
+import { createDepartment, replyStaffTicket } from "./actions";
 
 export default async function TicketsAdminPage() {
   const user = await guardPanelPage("tickets");
@@ -30,7 +30,15 @@ export default async function TicketsAdminPage() {
       {!tickets.length && <p className="panel-muted">تیکتی نیست.</p>}
       {tickets.map((t) => (
         <div key={t.id} className="panel-card">
-          {t.subject} — {t.status}
+          <strong>{t.subject}</strong>
+          <p className="panel-muted">وضعیت: {t.status}</p>
+          <form action={replyStaffTicket}>
+            <input type="hidden" name="ticketId" value={t.id} />
+            <textarea className="panel-textarea" name="body" rows={3} placeholder="پاسخ پشتیبانی" required />
+            <button className="panel-btn" type="submit">
+              ارسال پاسخ
+            </button>
+          </form>
         </div>
       ))}
     </>

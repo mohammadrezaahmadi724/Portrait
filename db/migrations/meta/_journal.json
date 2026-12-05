@@ -43,6 +43,13 @@
       "when": 1796430114163,
       "tag": "0005_chunky_strong_guy",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796430849133,
+      "tag": "0006_small_the_order",
+      "breakpoints": true
     }
   ]
 }

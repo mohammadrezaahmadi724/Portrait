@@ -2,11 +2,22 @@ import { desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "../../../../../db/client";
 import { shopAdminAudit } from "../../../../../db/schema";
-import { requirePanelAction } from "../../../../../lib/panel/require-panel-action";
 import { toCsvUtf8Bom } from "../../../../../lib/export/csv-utf8-bom";
+import { isModuleEnabled } from "../../../../../lib/modules/registry";
+import { getPanelUser } from "../../../../../lib/panel/auth-context";
+import { canPanelAction } from "../../../../../lib/auth/access-matrix";
 
 export async function GET(request: Request) {
-  await requirePanelAction("audit_export");
+  if (!(await isModuleEnabled("audit_log"))) {
+    return NextResponse.json({ error: "module disabled" }, { status: 403 });
+  }
+  const user = await getPanelUser();
+  if (!user) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  if (!canPanelAction(user.role, "audit_export")) {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
   const url = new URL(request.url);
   const entity = url.searchParams.get("entity")?.trim() ?? "";
   const db = getDb();
