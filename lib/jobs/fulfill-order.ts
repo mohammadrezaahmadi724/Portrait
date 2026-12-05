@@ -20,6 +20,7 @@ import { isModuleEnabled } from "../modules/registry";
 import { isPgUniqueViolation } from "../db/pg-errors";
 import { encryptTemplateActivationPlain } from "../tokens/template-token-crypto";
 import { OrderEngineError } from "../store/order-errors";
+import { enqueuePartnerWebhook } from "../partner/webhook-outbound";
 
 const manualProductTypes = ["sim_card", "gift_card", "virtual_number"];
 
@@ -33,6 +34,14 @@ export async function runPostOrderPaid(orderId: string) {
     .limit(1);
   const order = orders[0];
   if (!order?.userId) return { ok: false, message: "no user" };
+  if (order.partnerId) {
+    await enqueuePartnerWebhook({
+      partnerId: order.partnerId,
+      event: "order.paid",
+      payload: { orderId: order.id, status: order.status },
+      dedupeKey: `partner-${order.id}-paid`,
+    });
+  }
   if (order.status === "cancelled") {
     return { ok: true, message: "skipped cancelled" };
   }

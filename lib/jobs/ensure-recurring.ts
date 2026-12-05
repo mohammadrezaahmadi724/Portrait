@@ -2,6 +2,8 @@ import { enqueueJob } from "../queue/internal-queue";
 import { CANCEL_STALE_ORDERS_JOB } from "./cancel-stale-orders";
 import { PAYMENT_RECONCILE_JOB } from "./payment-reconcile";
 import { RATE_LIMIT_CLEANUP_JOB } from "./rate-limit-cleanup";
+import { SHOP_OPEN_PRICE_CHECK_JOB } from "./shop-queue-handlers";
+import { enqueueShopWeeklyTehranOpenCheck } from "./shop-weekly-tehran";
 
 const TELEGRAM_UPDATES_CLEANUP = "telegram_processed_updates_cleanup";
 
@@ -22,6 +24,7 @@ export async function ensureRecurringJobs() {
     new Date(),
     windowKey("telegram_cleanup", day)
   );
+  await enqueueShopWeeklyTehranOpenCheck(SHOP_OPEN_PRICE_CHECK_JOB, windowKey("shop_weekly_tehran", hour));
 }
 
 export { TELEGRAM_UPDATES_CLEANUP };

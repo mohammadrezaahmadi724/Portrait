@@ -1,7 +1,13 @@
-/** بدون ویرایش site-header.js — همهٔ activeهای منو حذف می‌شوند */
+/** بدون ویرایش site-header.js — فقط active روی آیتم‌های منو */
 export function stripHeaderNavActiveClasses(html: string): string {
-  return html
-    .replace(/\bactive\b/g, "")
-    .replace(/class="\s+"/g, 'class=""')
-    .replace(/\s{2,}/g, " ");
+  return html.replace(
+    /(<li[^>]*\bclass=")([^"]*)(")/g,
+    (_full, prefix: string, classes: string, suffix: string) => {
+      const trimmed = classes
+        .split(/\s+/)
+        .filter((c) => c && c !== "active")
+        .join(" ");
+      return `${prefix}${trimmed}${suffix}`;
+    }
+  );
 }

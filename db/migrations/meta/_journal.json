@@ -36,6 +36,13 @@
       "when": 1796429208701,
       "tag": "0004_happy_the_renegades",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796430114163,
+      "tag": "0005_chunky_strong_guy",
+      "breakpoints": true
     }
   ]
 }

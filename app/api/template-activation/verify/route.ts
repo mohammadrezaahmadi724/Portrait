@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
 import { verifyTemplateActivation } from "../../../../lib/template-activation/verify";
 import { parseJsonBody } from "../../../../lib/http/parse-json";
-import { checkIpRateLimit } from "../../../../lib/rate-limit/ip-bucket";
+import {
+  checkIpRateLimit,
+  checkScopedRateLimit,
+} from "../../../../lib/rate-limit/ip-bucket";
+import { isTrustProxyEnabled } from "../../../../lib/http/client-ip";
+import { createHash } from "crypto";
 
 export async function POST(request: Request) {
-  const { clientIpFromRequest } = await import("../../../../lib/http/client-ip");
-  const ip = clientIpFromRequest(request);
-  const bucket = `template_verify:${ip}:${new Date().toISOString().slice(0, 16)}`;
-  if (!(await checkIpRateLimit(bucket, 30))) {
-    return NextResponse.json({ valid: false, reason: "rate limit" }, { status: 429 });
-  }
   const parsed = await parseJsonBody<{
     domain?: string;
     token?: string;
@@ -20,6 +19,19 @@ export async function POST(request: Request) {
   }
   const domain = String(parsed.data.domain ?? "");
   const token = String(parsed.data.token ?? "");
+  const tokenScope = createHash("sha256").update(`${domain}:${token}`).digest("hex").slice(0, 32);
+  const scopedOk = await checkScopedRateLimit(tokenScope, "template_verify", 30);
+  if (!scopedOk) {
+    return NextResponse.json({ valid: false, reason: "rate limit" }, { status: 429 });
+  }
+  if (isTrustProxyEnabled()) {
+    const { clientIpFromRequest } = await import("../../../../lib/http/client-ip");
+    const ip = clientIpFromRequest(request);
+    const bucket = `template_verify_ip:${ip}`;
+    if (!(await checkIpRateLimit(bucket, 30))) {
+      return NextResponse.json({ valid: false, reason: "rate limit" }, { status: 429 });
+    }
+  }
   const templateProductId = String(parsed.data.templateProductId ?? "");
   if (!domain || !token || !templateProductId) {
     return NextResponse.json({ valid: false, reason: "invalid" }, { status: 400 });

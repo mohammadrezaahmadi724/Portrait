@@ -8,6 +8,7 @@
 
 ## Webhook خروجی (ماژول `partner_webhooks` — پیش‌فرض خاموش)
 
-- امضا: `HMAC-SHA256` روی body خام با secret اختصاصی partner (ذخیرهٔ رمزشده).
-- هدر پیشنهادی: `X-Portrait-Signature: sha256=<hex>`
-- retry: صف داخلی با `dedupe_key`
+- امضا: `HMAC-SHA256` روی رشته `{timestamp}.{body}` با secret اختصاصی partner (ذخیرهٔ رمزشده — **نیازمند بررسی** فیلد DB).
+- هدرها: `X-Portrait-Timestamp` (unix seconds)، `X-Portrait-Signature` (hex)
+- بدنه JSON: `{ "event", "payload", "timestamp" }`
+- retry: صف `partner_webhook_deliver` با backoff در `lib/partner/deliver-webhook.ts`؛ enqueue از `lib/partner/webhook-outbound.ts`

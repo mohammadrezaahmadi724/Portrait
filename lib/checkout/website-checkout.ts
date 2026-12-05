@@ -184,10 +184,9 @@ export async function payOrRedirect(
     .orderBy(desc(shopPayments.createdAt))
     .limit(1);
   const liveRow = live[0];
-  if (liveRow?.authority) {
-    const ageMin =
-      (Date.now() - liveRow.createdAt.getTime()) / 60_000;
-    if (authorityTtl != null && ageMin < authorityTtl) {
+  if (liveRow?.authority && authorityTtl != null) {
+    const ageMin = (Date.now() - liveRow.createdAt.getTime()) / 60_000;
+    if (ageMin < authorityTtl) {
       redirect(zarinpalStartPayUrl(liveRow.authority));
     }
     await db
@@ -199,6 +198,8 @@ export async function payOrRedirect(
           eq(shopPayments.status, "initiated")
         )
       );
+  } else if (liveRow?.authority && authorityTtl == null) {
+    redirect(zarinpalStartPayUrl(liveRow.authority));
   }
   const counted = await db
     .select({ c: sql<number>`count(*)::int` })

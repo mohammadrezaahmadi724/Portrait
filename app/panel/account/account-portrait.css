@@ -21,6 +21,17 @@
   padding: 1rem;
 }
 
+.portrait-account .panel-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.portrait-account .panel-nav a {
+  display: block;
+  padding: 0.35rem 0;
+}
+
 .portrait-account .portrait-account-main .panel-card {
   background: rgba(255, 255, 255, 0.06);
 }

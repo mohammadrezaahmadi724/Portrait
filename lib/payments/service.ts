@@ -12,12 +12,12 @@ import type {
   ZarinpalCallbackResult,
 } from "./types";
 import { enqueuePostOrderPaidInTx } from "./post-order-enqueue";
+import { ZARINPAL_OPEN_PAYMENT_STATUSES } from "./zarinpal-open-statuses";
+import { notifyPanelUser } from "../notifications/in-app";
 
 function openZarinpalPaymentStatus() {
   return or(
-    eq(shopPayments.status, "initiated"),
-    eq(shopPayments.status, "verify_pending"),
-    eq(shopPayments.status, "failed")
+    ...ZARINPAL_OPEN_PAYMENT_STATUSES.map((s) => eq(shopPayments.status, s))
   );
 }
 
@@ -119,6 +119,14 @@ export async function finalizeVerifiedPaymentInTx(
     const paid = await markOrderPaidInTx(tx, payment.orderId);
     if (paid) {
       await enqueuePostOrderPaidInTx(tx, payment.orderId);
+      if (order.userId) {
+        await notifyPanelUser({
+          userId: order.userId,
+          kind: "payment_verified",
+          title: "پرداخت موفق",
+          body: `سفارش ${payment.orderId} با موفقیت پرداخت شد.`,
+        });
+      }
     }
     return { ok: true, duplicate: !paid, orderId: payment.orderId };
   }

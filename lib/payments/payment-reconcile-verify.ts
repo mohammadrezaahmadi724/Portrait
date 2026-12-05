@@ -27,7 +27,8 @@ async function applyVerifySuccess(
         or(
           eq(shopPayments.status, "initiated"),
           eq(shopPayments.status, "verify_pending"),
-          eq(shopPayments.status, "failed")
+          eq(shopPayments.status, "failed"),
+          eq(shopPayments.status, "expired")
         )
       )
     )

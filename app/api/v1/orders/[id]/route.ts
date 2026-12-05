@@ -17,6 +17,11 @@ export async function GET(
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const { id } = await ctx.params;
+  const uuidRe =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuidRe.test(id)) {
+    return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
   const db = getDb();
   if (!db) return NextResponse.json({ error: "no db" }, { status: 503 });
   const rows = await db

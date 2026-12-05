@@ -146,3 +146,37 @@ export const zarinpalGateway: PaymentGatewayAdapter = {
     return { ok: false as const, error: err };
   },
 };
+
+export async function zarinpalReversePayment(authority: string): Promise<
+  | { ok: true; code: number }
+  | { ok: false; code?: number; error: string; retry?: boolean }
+> {
+  const c = creds();
+  if (!c) {
+    return { ok: false, error: "ZARINPAL_MERCHANT_ID not set" };
+  }
+  const base = c.sandbox ? ZARINPAL_API.sandbox : ZARINPAL_API.production;
+  let res: Response;
+  try {
+    res = await fetch(`${base}/reverse.json`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ merchant_id: c.merchantId, authority }),
+      signal: AbortSignal.timeout(25_000),
+    });
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "network",
+      retry: true,
+    };
+  }
+  const data = await res.json();
+  const code = Number(data?.data?.code ?? data?.errors?.code);
+  if (code === 100) return { ok: true, code };
+  const errMsg = data?.errors?.message ?? data?.data?.message ?? "reverse failed";
+  if (code === -52 || res.status >= 500) {
+    return { ok: false, code, error: errMsg, retry: true };
+  }
+  return { ok: false, code, error: errMsg };
+}

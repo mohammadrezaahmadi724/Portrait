@@ -157,4 +157,22 @@ export const PORTRAIT_MODULE_DEFINITIONS: ModuleDefinition[] = [
     description: "HMAC خروجی partner.",
     defaultEnabled: false,
   },
+  {
+    key: "sms",
+    label: "پیامک sms.ir",
+    description: "OTP و اطلاع‌رسانی؛ ارسال واقعی با SMS_IR_SEND_ENABLED.",
+    defaultEnabled: false,
+  },
+  {
+    key: "email_marketing",
+    label: "ایمیل مارکتینگ",
+    description: "مشترکان، کمپین، outbox؛ آداپتور SMTP خاموش.",
+    defaultEnabled: false,
+  },
+  {
+    key: "sms_login_otp",
+    label: "ورود OTP پیامکی",
+    description: "نیازمند تصمیم — پیاده‌سازی خاموش.",
+    defaultEnabled: false,
+  },
 ];

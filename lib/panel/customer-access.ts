@@ -8,3 +8,12 @@ export async function guardCustomerPortal(moduleKey: string) {
   }
   return user;
 }
+
+export async function guardCustomerPortalAction(moduleKey: string) {
+  const { getPanelUser } = await import("./auth-context");
+  const { isModuleEnabled } = await import("../modules/registry");
+  if (!(await isModuleEnabled(moduleKey))) throw new Error("module disabled");
+  const user = await getPanelUser();
+  if (!user || user.role !== "customer") throw new Error("forbidden");
+  return user;
+}

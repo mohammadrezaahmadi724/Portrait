@@ -6,12 +6,14 @@ import { enqueueDailyReportAction } from "./actions";
 import { persistServerLoadSnapshot } from "../../../../lib/metrics/server-load";
 import { loadCommerceAdminSnapshot } from "../../../../lib/reports/commerce-snapshot";
 import { dailySalesTehranTable } from "../../../../lib/reports/daily-sales-tehran";
+import { quotaUsageAdminTable } from "../../../../lib/reports/quota-usage-admin";
 
 export default async function ReportsPage() {
   await guardPanelPage("reports");
   const liveMetrics = await persistServerLoadSnapshot();
   const commerce = await loadCommerceAdminSnapshot();
   const dailyTehran = await dailySalesTehranTable();
+  const quotaUsage = await quotaUsageAdminTable();
   const db = getDb();
   const loads = db
     ? await db.select().from(serverLoadSnapshots).limit(1)
@@ -53,9 +55,40 @@ export default async function ReportsPage() {
         <h3>فروشگاه (DB)</h3>
         {!commerce && <p className="panel-muted">داده‌ای نیست.</p>}
         {commerce && (
-          <pre style={{ fontSize: "0.8rem", filter: "grayscale(1)" }}>
-            {JSON.stringify(commerce, null, 2)}
-          </pre>
+          <table style={{ width: "100%", fontSize: "0.85rem" }}>
+            <tbody>
+              {Object.entries(commerce).map(([k, v]) => (
+                <tr key={k}>
+                  <td>{k}</td>
+                  <td>{typeof v === "object" ? JSON.stringify(v) : String(v)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      <div className="panel-card">
+        <h3>مصرف سهمیه (ادمین)</h3>
+        {!quotaUsage?.rows.length && <p className="panel-muted">داده‌ای نیست.</p>}
+        {!!quotaUsage?.rows.length && (
+          <table style={{ width: "100%", fontSize: "0.85rem" }}>
+            <thead>
+              <tr>
+                <th align="right">کاربر</th>
+                <th align="right">سهمیه</th>
+                <th align="right">باقی‌مانده</th>
+              </tr>
+            </thead>
+            <tbody>
+              {quotaUsage.rows.map((r, i) => (
+                <tr key={`${r.userId}-${i}`}>
+                  <td>{r.userId}</td>
+                  <td>{r.label}</td>
+                  <td>{r.quotaRemaining === null ? "نامحدود" : r.quotaRemaining}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </div>
       <div className="panel-card">

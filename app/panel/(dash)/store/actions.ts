@@ -12,7 +12,7 @@ import {
   shopSchedules,
   usdExchangeRates,
 } from "../../../../db/schema";
-import { requireAdminUser } from "../../../../lib/panel/require-admin";
+import { requirePanelAction } from "../../../../lib/panel/require-panel-action";
 import { writeShopAdminAudit } from "../../../../lib/store/admin-audit";
 import { isModuleEnabled } from "../../../../lib/modules/registry";
 import { enqueueJob } from "../../../../lib/queue/internal-queue";
@@ -37,7 +37,7 @@ function dbOrThrow() {
 
 export async function saveCategory(formData: FormData) {
   if (!(await isModuleEnabled("store"))) throw new Error("module disabled");
-  const admin = await requireAdminUser();
+  const admin = await requirePanelAction("store_admin");
   const db = dbOrThrow();
   const id = String(formData.get("id") ?? "");
   const values = {
@@ -72,7 +72,7 @@ export async function saveCategory(formData: FormData) {
 
 export async function saveProduct(formData: FormData) {
   if (!(await isModuleEnabled("store"))) throw new Error("module disabled");
-  const admin = await requireAdminUser();
+  const admin = await requirePanelAction("store_admin");
   const db = dbOrThrow();
   const id = String(formData.get("id") ?? "");
   const currency = parseCurrency(String(formData.get("currency") ?? "IRR"));
@@ -103,23 +103,29 @@ export async function saveProduct(formData: FormData) {
         .set({ ...values, updatedAt: new Date() })
         .where(eq(shopProducts.id, id))
         .returning();
-      await writeShopAdminAudit({
-        actorUserId: admin.id,
-        entity: "shop_products",
-        entityId: id,
-        action: "update",
-        before: before[0],
-        after,
-      });
+      await writeShopAdminAudit(
+        {
+          actorUserId: admin.id,
+          entity: "shop_products",
+          entityId: id,
+          action: "update",
+          before: before[0],
+          after,
+        },
+        tx
+      );
     } else {
       const [after] = await tx.insert(shopProducts).values(values).returning();
-      await writeShopAdminAudit({
-        actorUserId: admin.id,
-        entity: "shop_products",
-        entityId: after.id,
-        action: "create",
-        after,
-      });
+      await writeShopAdminAudit(
+        {
+          actorUserId: admin.id,
+          entity: "shop_products",
+          entityId: after.id,
+          action: "create",
+          after,
+        },
+        tx
+      );
     }
   });
   revalidatePath("/panel/store");
@@ -127,7 +133,7 @@ export async function saveProduct(formData: FormData) {
 
 export async function savePlan(formData: FormData) {
   if (!(await isModuleEnabled("store"))) throw new Error("module disabled");
-  const admin = await requireAdminUser();
+  const admin = await requirePanelAction("store_admin");
   const db = dbOrThrow();
   const delivery = String(formData.get("accountDeliveryType") ?? "prebuilt");
   if (delivery !== "prebuilt" && delivery !== "buyer_email_activation") {
@@ -157,7 +163,7 @@ export async function savePlan(formData: FormData) {
 
 export async function saveEntitlementDef(formData: FormData) {
   if (!(await isModuleEnabled("store"))) throw new Error("module disabled");
-  const admin = await requireAdminUser();
+  const admin = await requirePanelAction("store_admin");
   const db = dbOrThrow();
   const [after] = await db
     .insert(shopEntitlementDefinitions)
@@ -184,7 +190,7 @@ export async function saveEntitlementDef(formData: FormData) {
 
 export async function saveDownloadAsset(formData: FormData) {
   if (!(await isModuleEnabled("store"))) throw new Error("module disabled");
-  const admin = await requireAdminUser();
+  const admin = await requirePanelAction("store_admin");
   const root = process.env.DOWNLOAD_STORAGE_ROOT?.trim();
   if (!root) throw new Error("DOWNLOAD_STORAGE_ROOT not set");
   const storagePath = String(formData.get("storagePath") ?? "");
@@ -214,7 +220,7 @@ export async function saveDownloadAsset(formData: FormData) {
 
 export async function saveManualFxRate(formData: FormData) {
   if (!(await isModuleEnabled("store"))) throw new Error("module disabled");
-  const admin = await requireAdminUser();
+  const admin = await requirePanelAction("store_admin");
   const db = dbOrThrow();
   const rate = parsePositiveRate(String(formData.get("rateIrrPerUsd")));
   await db.transaction(async (tx) => {
@@ -226,20 +232,23 @@ export async function saveManualFxRate(formData: FormData) {
         sourceNote: "manual",
       })
       .returning();
-    await writeShopAdminAudit({
-      actorUserId: admin.id,
-      entity: "usd_exchange_rates",
-      entityId: after.id,
-      action: "create",
-      after,
-    });
+    await writeShopAdminAudit(
+      {
+        actorUserId: admin.id,
+        entity: "usd_exchange_rates",
+        entityId: after.id,
+        action: "create",
+        after,
+      },
+      tx
+    );
   });
   revalidatePath("/panel/store");
 }
 
 export async function saveShopSchedule(formData: FormData) {
   if (!(await isModuleEnabled("store"))) throw new Error("module disabled");
-  const admin = await requireAdminUser();
+  const admin = await requirePanelAction("store_admin");
   const db = dbOrThrow();
   const weeklyJson = parseWeeklyJson(String(formData.get("weeklyJson") ?? "{}"));
   const forcedClosed = formData.get("forcedClosed") === "on";
@@ -255,20 +264,23 @@ export async function saveShopSchedule(formData: FormData) {
     } else {
       [after] = await tx.insert(shopSchedules).values({ weeklyJson, forcedClosed }).returning();
     }
-    await writeShopAdminAudit({
-      actorUserId: admin.id,
-      entity: "shop_schedules",
-      entityId: after.id,
-      action: "update",
-      after,
-    });
+    await writeShopAdminAudit(
+      {
+        actorUserId: admin.id,
+        entity: "shop_schedules",
+        entityId: after.id,
+        action: "update",
+        after,
+      },
+      tx
+    );
   });
   revalidatePath("/panel/store");
 }
 
 export async function togglePlanEnabled(formData: FormData) {
   if (!(await isModuleEnabled("store"))) throw new Error("module disabled");
-  const admin = await requireAdminUser();
+  const admin = await requirePanelAction("store_admin");
   const db = dbOrThrow();
   const id = String(formData.get("id"));
   const enabled = formData.get("enabled") === "true";
@@ -279,21 +291,24 @@ export async function togglePlanEnabled(formData: FormData) {
       .set({ enabled })
       .where(eq(shopPlans.id, id))
       .returning();
-    await writeShopAdminAudit({
-      actorUserId: admin.id,
-      entity: "shop_plans",
-      entityId: id,
-      action: "toggle",
-      before: before[0],
-      after,
-    });
+    await writeShopAdminAudit(
+      {
+        actorUserId: admin.id,
+        entity: "shop_plans",
+        entityId: id,
+        action: "toggle",
+        before: before[0],
+        after,
+      },
+      tx
+    );
   });
   revalidatePath("/panel/store");
 }
 
 export async function queueShopPriceCheckAndOpen() {
   if (!(await isModuleEnabled("store"))) throw new Error("module disabled");
-  await requireAdminUser();
+  await requirePanelAction("store_admin");
   await enqueueJob(SHOP_OPEN_PRICE_CHECK_JOB, {});
   revalidatePath("/panel/store");
 }

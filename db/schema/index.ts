@@ -19,3 +19,5 @@ export * from "./requests";
 export * from "./bots";
 export * from "./audit";
 export * from "./notifications";
+export * from "./sms";
+export * from "./email-marketing";

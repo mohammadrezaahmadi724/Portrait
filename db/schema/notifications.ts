@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, boolean, index } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 
 export const panelUserNotifications = pgTable("panel_user_notifications", {
@@ -11,4 +11,6 @@ export const panelUserNotifications = pgTable("panel_user_notifications", {
   body: text("body").notNull(),
   read: boolean("read").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => ({
+  userIdx: index("panel_user_notifications_user_id_idx").on(t.userId),
+}));

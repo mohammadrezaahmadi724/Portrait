@@ -2,7 +2,7 @@ import { desc } from "drizzle-orm";
 import { getDb } from "../../../../db/client";
 import { internalQueueJobs, notificationOutbox } from "../../../../db/schema";
 import { guardPanelPage } from "../../../../lib/panel/page-access";
-import { queueSmsPlaceholder, queueEmailFormAction } from "./actions";
+import { queueSmsPlaceholder, queueEmailFormAction, replayFailedQueueJob } from "./actions";
 
 export default async function QueuePage() {
   await guardPanelPage("queue_cron");
@@ -49,8 +49,16 @@ export default async function QueuePage() {
         <h3>Jobs</h3>
         <ul className="panel-muted">
           {jobs.map((j) => (
-            <li key={j.id}>
+            <li key={j.id} style={{ marginBottom: "0.5rem" }}>
               {j.jobType} — {j.status} — {j.createdAt.toISOString()}
+              {j.status === "failed" && (
+                <form action={replayFailedQueueJob} style={{ display: "inline", marginRight: "0.5rem" }}>
+                  <input type="hidden" name="id" value={j.id} />
+                  <button className="panel-btn" type="submit" style={{ marginTop: "0.25rem" }}>
+                    اجرای دوباره
+                  </button>
+                </form>
+              )}
             </li>
           ))}
         </ul>
