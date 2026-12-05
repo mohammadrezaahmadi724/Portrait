@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "جزئیات خدمت | Portrait" };
 
 export default function ServiceDetailsLegacyPage() {
   return (
-    <SiteLayout>
+    <SiteLayout headerPageId="service-details" footerPageId="team">
       <LegacyStyleOneMain pageId="service-details" />
     </SiteLayout>
   );

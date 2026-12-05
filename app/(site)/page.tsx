@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function HomePage() {
   return (
-    <SiteLayout variant="index">
+    <SiteLayout variant="index" headerPageId="index" footerPageId="team" footerWow>
       <LegacyStyleOneMain pageId="index" />
     </SiteLayout>
   );

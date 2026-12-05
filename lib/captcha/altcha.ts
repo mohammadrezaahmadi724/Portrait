@@ -34,9 +34,23 @@ export async function createAltchaChallengeJson(): Promise<Challenge | null> {
   });
 }
 
+function decodeAltchaPayloadString(raw: string): string {
+  const t = raw.trim();
+  if (!t.startsWith("eyJ")) return t;
+  try {
+    return Buffer.from(t, "base64url").toString("utf8");
+  } catch {
+    try {
+      return Buffer.from(t, "base64").toString("utf8");
+    } catch {
+      return t;
+    }
+  }
+}
+
 function parseAltchaPayload(raw: string): { challenge: Challenge; solution: Solution } | null {
   try {
-    const data = JSON.parse(raw) as {
+    const data = JSON.parse(decodeAltchaPayloadString(raw)) as {
       challenge?: Challenge;
       solution?: Solution;
       parameters?: Challenge["parameters"];

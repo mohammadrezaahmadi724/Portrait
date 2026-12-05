@@ -7,19 +7,39 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [];
   }
   const base = getSiteUrl();
+  const { loadPublishedArticleSlugs } = await import("../lib/cms-site/load-articles-public");
+  const { loadPublishedCmsProjectSlugs } = await import("../lib/cms-site/load-cms-projects-public");
+
   const staticPaths = [
     "/",
-    "/about.html",
-    "/contact.html",
-    "/team.html",
-    "/service.html",
-    "/blog.html",
-    "/project.html",
-    "/ai-chatbot.html",
-    "/career.html",
+    "/about",
+    "/contact",
+    "/team",
+    "/service",
+    "/blog",
+    "/project",
+    "/ai-chatbot",
+    "/ai-marketing",
+    "/career",
+    "/privacy-policy",
+    "/terms-conditions",
+    "/login",
   ];
-  return staticPaths.map((path) => ({
-    url: `${base}${path === "/" ? "/" : path}`,
-    lastModified: new Date(),
-  }));
+  const articleSlugs = await loadPublishedArticleSlugs();
+  const projectSlugs = await loadPublishedCmsProjectSlugs();
+
+  return [
+    ...staticPaths.map((path) => ({
+      url: `${base}${path}`,
+      lastModified: new Date(),
+    })),
+    ...articleSlugs.map((slug) => ({
+      url: `${base}/blog/${slug}`,
+      lastModified: new Date(),
+    })),
+    ...projectSlugs.map((slug) => ({
+      url: `${base}/project/${slug}`,
+      lastModified: new Date(),
+    })),
+  ];
 }

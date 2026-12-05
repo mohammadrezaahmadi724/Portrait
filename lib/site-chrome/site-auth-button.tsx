@@ -8,10 +8,10 @@ export function SiteAuthButton() {
 
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/user/v1/whoami", { credentials: "include" })
+    void fetch("/api/auth/session", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (cancelled || !data?.user) return;
+        if (cancelled || !data?.loggedIn) return;
         setHref("/panel/account");
         setLabel("پنل کاربری");
       })

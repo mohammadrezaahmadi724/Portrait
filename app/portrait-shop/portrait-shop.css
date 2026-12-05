@@ -9,7 +9,7 @@
   --color-white: #fff;
   background: var(--color-body);
   color: var(--color-white);
-  font-family: "DM Sans", sans-serif;
+  font-family: var(--font-body, "Yekan Bakh FaNum VF", sans-serif);
   min-height: 100vh;
   direction: rtl;
 }

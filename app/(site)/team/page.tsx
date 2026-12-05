@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "تیم ما | Portrait" };
 
 export default function TeamPage() {
   return (
-    <SiteLayout>
+    <SiteLayout headerPageId="team" footerPageId="team">
       <LegacyStyleOneMain pageId="team" />
     </SiteLayout>
   );

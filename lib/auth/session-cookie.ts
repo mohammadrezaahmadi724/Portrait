@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 
 export const SESSION_COOKIE = "portrait_session";
-export const SESSION_COOKIE_PATH = "/panel";
+export const SESSION_COOKIE_PATH = "/";
 
 export type SessionPayload = {
   sid: string;

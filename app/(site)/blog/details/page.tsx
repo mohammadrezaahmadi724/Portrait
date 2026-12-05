@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "جزئیات مقاله | Portrait" 
 
 export default function BlogDetailsPage() {
   return (
-    <SiteLayout>
+    <SiteLayout headerPageId="blog-details" footerPageId="team">
       <LegacyStyleOneMain pageId="blog-details" />
     </SiteLayout>
   );
