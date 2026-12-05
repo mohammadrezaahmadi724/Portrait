@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { renderSiteHeaderHtml } from "../components/site-header.js";
 import { renderSiteFooterHtml } from "../components/site-footer.js";
+import { getSiteContactSync } from "./site-settings/sync-contact";
 
 const HEADER_START = "<!-- header start -->";
 const HEADER_END = "<!-- header end -->";
@@ -55,7 +56,9 @@ export function buildStyleOneHtmlBuffer(
 
   const footerWow = pageId === "index";
   const headerLines = renderSiteHeaderHtml(pageId).split(/\r?\n/);
-  const footerLines = renderSiteFooterHtml(pageId, footerWow).split(/\r?\n/);
+  const contact = getSiteContactSync();
+  const footerLines = renderSiteFooterHtml(pageId, footerWow, { contact })
+    .split(/\r?\n/);
 
   const html = [
     ...lines.slice(0, headerStart),

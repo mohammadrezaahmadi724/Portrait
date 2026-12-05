@@ -22,3 +22,4 @@ export * from "./audit";
 export * from "./notifications";
 export * from "./sms";
 export * from "./email-marketing";
+export * from "./site-settings";

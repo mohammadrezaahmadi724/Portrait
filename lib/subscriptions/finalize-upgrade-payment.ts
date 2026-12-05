@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { PortraitDbTx } from "../../db/client";
 import {
   shopOrderItems,
@@ -60,6 +60,7 @@ export async function finalizeUpgradeSubscriptionInTx(
     return "refund_required";
   }
 
+  await tx.execute(sql`SAVEPOINT finalize_upgrade`);
   try {
     await upgradeSubscriptionPlanInTx(tx, {
       subscriptionId: cfg.upgradeSubscriptionId,
@@ -67,9 +68,11 @@ export async function finalizeUpgradeSubscriptionInTx(
       userId: order.userId,
     });
   } catch (e) {
+    await tx.execute(sql`ROLLBACK TO SAVEPOINT finalize_upgrade`);
     if (e instanceof OrderEngineError) return "refund_required";
     return "refund_required";
   }
+  await tx.execute(sql`RELEASE SAVEPOINT finalize_upgrade`);
 
   await tx
     .update(shopOrderItems)

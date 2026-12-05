@@ -13,6 +13,7 @@ import {
 import { createFulfillmentForOrderItem } from "../fulfillment/dispatch";
 import {
   createSubscriptionForOrderItem,
+  previewRenewSubscriptionInTx,
   renewSubscriptionInTx,
 } from "../subscriptions/lifecycle";
 import { applyWalletDelta } from "../wallet/ledger";
@@ -109,17 +110,19 @@ export async function runPostOrderPaid(orderId: string) {
 
     if (cfg.renewSubscriptionId) {
       await db.transaction(async (tx) => {
-        const renewed = await renewSubscriptionInTx(tx, cfg.renewSubscriptionId!);
-        try {
-          await tx.insert(shopSubscriptionRenewals).values({
+        const preview = await previewRenewSubscriptionInTx(tx, cfg.renewSubscriptionId!);
+        const inserted = await tx
+          .insert(shopSubscriptionRenewals)
+          .values({
             orderItemId: item.id,
             subscriptionId: cfg.renewSubscriptionId!,
-            billingPeriodStart: renewed.billingPeriodStart,
-            billingPeriodEnd: renewed.billingPeriodEnd,
-          });
-        } catch (e) {
-          if (!isPgUniqueViolation(e)) throw e;
-        }
+            billingPeriodStart: preview.billingPeriodStart,
+            billingPeriodEnd: preview.billingPeriodEnd,
+          })
+          .onConflictDoNothing()
+          .returning({ id: shopSubscriptionRenewals.id });
+        if (!inserted[0]) return;
+        await renewSubscriptionInTx(tx, cfg.renewSubscriptionId!);
       });
     } else if (cfg.upgradeSubscriptionId && cfg.targetPlanId) {
       /* ارتقا فقط در finalize پرداخت اعمال می‌شود */

@@ -119,6 +119,34 @@ export async function upgradeSubscriptionPlanAfterPayment(input: {
   return { subscription: updated, chargeAmount: plan[0].priceAmount };
 }
 
+export async function previewRenewSubscriptionInTx(
+  tx: PortraitDbTx,
+  subscriptionId: string
+): Promise<{ billingPeriodStart: Date; billingPeriodEnd: Date }> {
+  const rows = await tx
+    .select()
+    .from(shopSubscriptions)
+    .where(eq(shopSubscriptions.id, subscriptionId))
+    .limit(1);
+  const sub = rows[0];
+  if (!sub) throw new Error("not found");
+  let durationDays = 30;
+  if (sub.planId) {
+    const plan = await tx
+      .select()
+      .from(shopPlans)
+      .where(eq(shopPlans.id, sub.planId))
+      .limit(1);
+    if (plan[0]?.durationDays) durationDays = plan[0].durationDays;
+  }
+  const now = new Date();
+  const earlyRenew = sub.status === "active" && sub.endsAt > now;
+  const periodStart = earlyRenew ? sub.endsAt : now;
+  const base = earlyRenew ? sub.endsAt : now;
+  const ends = new Date(base.getTime() + durationDays * 86400000);
+  return { billingPeriodStart: periodStart, billingPeriodEnd: ends };
+}
+
 export async function renewSubscriptionInTx(tx: PortraitDbTx, subscriptionId: string) {
   const rows = await tx
     .select()

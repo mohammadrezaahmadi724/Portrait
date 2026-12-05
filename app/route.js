@@ -2,6 +2,7 @@ import { readFile } from "fs/promises";
 import path from "path";
 import { renderSiteHeaderHtml } from "../components/site-header.js";
 import { renderSiteFooterHtml } from "../components/site-footer.js";
+import { getSiteContactSync } from "../lib/site-settings/sync-contact.ts";
 
 async function buildIndexHtmlBuffer() {
   const filePath = path.join(process.cwd(), "public", "index.html");
@@ -12,7 +13,8 @@ async function buildIndexHtmlBuffer() {
   const footerStart = lines.findIndex((l) => l.includes("<!-- footer strt -->"));
   const footerEnd = lines.findIndex((l) => l.includes("<!-- footer end -->"));
   const headerLines = renderSiteHeaderHtml("index").split(/\r?\n/);
-  const footerLines = renderSiteFooterHtml("index", true).split(/\r?\n/);
+  const contact = getSiteContactSync();
+  const footerLines = renderSiteFooterHtml("index", true, { contact }).split(/\r?\n/);
   const html = [
     ...lines.slice(0, headerStart),
     ...headerLines,

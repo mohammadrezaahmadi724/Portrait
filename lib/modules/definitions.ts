@@ -20,6 +20,18 @@ export const PORTRAIT_MODULE_DEFINITIONS: ModuleDefinition[] = [
     defaultEnabled: false,
   },
   {
+    key: "site_settings",
+    label: "تنظیمات سایت",
+    description: "تماس و اطلاعات عمومی فوتر؛ پیش‌فرض خاموش.",
+    defaultEnabled: false,
+  },
+  {
+    key: "site_menu",
+    label: "منوی هدر",
+    description: "ویرایشگر مگامنو؛ پیش‌فرض خاموش.",
+    defaultEnabled: false,
+  },
+  {
     key: "cms_pages",
     label: "CMS صفحه",
     description: "صفحات جدید تحت /portrait-cms/pages/؛ جایگزین HTML فعلی نیست.",

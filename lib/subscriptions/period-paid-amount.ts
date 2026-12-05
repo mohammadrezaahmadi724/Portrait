@@ -40,10 +40,10 @@ export async function subscriptionCurrentPeriodPaidAmount(
   let orderId: string | null = renewalForPeriod?.orderId ?? null;
 
   if (!orderId) {
-    const legacy = renewals.find(
-      (r) => r.billingPeriodStart == null && renewals.length > 0
-    );
-    orderId = legacy?.orderId ?? null;
+    const legacy = renewals.find((r) => r.billingPeriodStart == null);
+    if (legacy && renewals.length === 1) {
+      orderId = legacy.orderId ?? null;
+    }
   }
 
   if (!orderId && sub.sourceOrderItemId) {

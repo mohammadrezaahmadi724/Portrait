@@ -71,6 +71,13 @@
       "when": 1796433777184,
       "tag": "0009_colossal_sally_floyd",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796434577615,
+      "tag": "0010_amazing_malcolm_colcord",
+      "breakpoints": true
     }
   ]
 }

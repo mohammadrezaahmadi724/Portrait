@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { SitePublicShell } from "../../lib/portrait-chrome/site-public-shell";
-import { loadCmsSitePage } from "../../lib/cms-site/load-page";
+import { ContactInfoCards } from "../../lib/cms-site/contact-public-ui";
 import { ContactSections } from "../../lib/cms-site/sections/contact-sections";
+import { loadCmsSitePage } from "../../lib/cms-site/load-page";
+import { getSiteContactForPublic } from "../../lib/site-settings/load-contact";
 
 export async function generateMetadata(): Promise<Metadata> {
   const page = await loadCmsSitePage("/contact.html");
@@ -12,8 +14,14 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function ContactHtmlPage() {
+export default async function ContactHtmlPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   const page = await loadCmsSitePage("/contact.html");
+  const contact = await getSiteContactForPublic();
+  const { error } = await searchParams;
   const title = page?.title ?? "تماس با ما";
   const intro =
     page?.sections.find((s) => s.sectionType === "contact")?.data?.intro ??
@@ -21,15 +29,19 @@ export default async function ContactHtmlPage() {
 
   return (
     <SitePublicShell headerPageId="index" loginHref="/login">
-      <section className="breadcrumb" style={{ paddingTop: "8rem" }}>
+      <section className="breadcrumb pt-200 pb-80">
         <div className="container mxw-1650">
-          <h1>{title}</h1>
+          <h1 className="breadcrumb-title">{title}</h1>
         </div>
       </section>
       <section className="contact-section pt-120 pb-120">
         <div className="container mxw-1650">
           <p className="mb-40">{String(intro)}</p>
-          <ContactSections sections={page?.sections ?? []} />
+          {error === "disabled" && (
+            <p className="mb-40">ارسال پیام در حال حاضر فعال نیست.</p>
+          )}
+          <ContactInfoCards contact={contact} />
+          <ContactSections />
         </div>
       </section>
     </SitePublicShell>

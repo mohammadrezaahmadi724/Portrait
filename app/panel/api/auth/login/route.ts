@@ -1,14 +1,8 @@
-import { createHash, randomBytes } from "crypto";
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
 import { getDb } from "../../../../../db/client";
-import { sessions, users } from "../../../../../db/schema";
-import { verifyPassword } from "../../../../../lib/auth/password";
-import {
-  SESSION_COOKIE,
-  createSessionToken,
-  sessionCookieOptions,
-} from "../../../../../lib/auth/session-cookie";
+import { checkLoginRateLimits } from "../../../../../lib/auth/login-rate-limit";
+import { createSessionForEmailPassword } from "../../../../../lib/auth/login-credentials";
+import { SESSION_COOKIE, sessionCookieOptions } from "../../../../../lib/auth/session-cookie";
 import {
   ensureModuleRows,
   isModuleEnabled,
@@ -29,44 +23,20 @@ export async function POST(request: Request) {
   const form = await request.formData();
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const password = String(form.get("password") ?? "");
-  const found = await db
-    .select()
-    .from(users)
-    .where(eq(users.email, email))
-    .limit(1);
-  const user = found[0];
-  if (!user || !user.isActive || !verifyPassword(password, user.passwordHash)) {
+  if (!(await checkLoginRateLimits(email))) {
+    return NextResponse.redirect(new URL("/panel/login?err=rate", request.url), 302);
+  }
+  const session = await createSessionForEmailPassword(db, email, password);
+  if (session === "credentials") {
     return NextResponse.redirect(
       new URL("/panel/login?err=credentials", request.url),
       302
     );
   }
-  const secretToken = randomBytes(32).toString("hex");
-  const tokenHash = createHash("sha256").update(secretToken).digest("hex");
-  const expires = new Date(Date.now() + 7 * 86400 * 1000);
-  const inserted = await db
-    .insert(sessions)
-    .values({
-      userId: user.id,
-      tokenHash,
-      expiresAt: expires,
-    })
-    .returning({ id: sessions.id });
-  const sid = inserted[0]?.id;
-  if (!sid) {
-    return NextResponse.redirect(
-      new URL("/panel/login?err=session", request.url),
-      302
-    );
-  }
-  const token = createSessionToken(user.id, sid, secretToken);
-  if (!token) {
-    return NextResponse.redirect(
-      new URL("/panel/login?err=session_secret", request.url),
-      302
-    );
+  if (session === "session") {
+    return NextResponse.redirect(new URL("/panel/login?err=session", request.url), 302);
   }
   const res = NextResponse.redirect(new URL("/panel", request.url), 302);
-  res.cookies.set(SESSION_COOKIE, token, sessionCookieOptions(7 * 86400));
+  res.cookies.set(SESSION_COOKIE, session.token, sessionCookieOptions(7 * 86400));
   return res;
 }

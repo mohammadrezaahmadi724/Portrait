@@ -35,7 +35,11 @@ export function computeUpgradeProration(input: UpgradeProrationInput): UpgradePr
     return { ok: false, error: "invalid period length" };
   }
   const nowMs = input.now.getTime();
-  let remainingSeconds = Math.floor((endMs - nowMs) / 1000);
+  const effectiveStartMs = Math.max(startMs, nowMs);
+  if (effectiveStartMs >= endMs) {
+    return { ok: false, error: "تمدید کنید" };
+  }
+  let remainingSeconds = Math.floor((endMs - effectiveStartMs) / 1000);
   if (remainingSeconds < 0) remainingSeconds = 0;
   if (remainingSeconds > totalSeconds) remainingSeconds = totalSeconds;
 
@@ -45,7 +49,7 @@ export function computeUpgradeProration(input: UpgradeProrationInput): UpgradePr
 
   const priceDiff = input.targetPrice - input.paidAmount;
   if (priceDiff <= BigInt(0)) {
-    return { ok: false, error: "تمدید کنید" };
+    return { ok: false, error: "کاهش پلن یا ارتقای رایگان فعال نیست؛ تمدید دوره را از فروشگاه انجام دهید." };
   }
 
   const charge = halfUpDivide(
@@ -64,6 +68,58 @@ export function computeUpgradeProration(input: UpgradeProrationInput): UpgradePr
     charge,
     paidAmount: input.paidAmount,
     targetPrice: input.targetPrice,
+  };
+}
+
+export type ProrationBillingSegment = {
+  periodStart: Date;
+  periodEnd: Date;
+  paidAmount: bigint;
+};
+
+/** مابه‌التفاوت روی چند بازه (دورهٔ جاری + دورهٔ پیش‌پرداخت‌شده) */
+export function computeUpgradeProrationSegments(
+  segments: ProrationBillingSegment[],
+  targetPrice: bigint,
+  now: Date
+): UpgradeProrationResult {
+  let chargeSum = BigInt(0);
+  let remainingSum = 0;
+  let totalSum = 0;
+  let usedPaid = BigInt(0);
+  let any = false;
+
+  for (const seg of segments) {
+    const r = computeUpgradeProration({
+      periodStart: seg.periodStart,
+      periodEnd: seg.periodEnd,
+      paidAmount: seg.paidAmount,
+      targetPrice,
+      now,
+    });
+    if (!r.ok) continue;
+    any = true;
+    chargeSum += r.charge;
+    remainingSum += r.remainingSeconds;
+    totalSum += r.totalSeconds;
+    usedPaid = seg.paidAmount;
+  }
+
+  if (!any) {
+    return { ok: false, error: "تمدید کنید" };
+  }
+  const priceDiff = targetPrice - usedPaid;
+  if (chargeSum <= BigInt(0)) {
+    return { ok: false, error: "تمدید کنید" };
+  }
+  return {
+    ok: true,
+    remainingSeconds: remainingSum,
+    totalSeconds: totalSum,
+    priceDiff,
+    charge: chargeSum,
+    paidAmount: usedPaid,
+    targetPrice,
   };
 }
 

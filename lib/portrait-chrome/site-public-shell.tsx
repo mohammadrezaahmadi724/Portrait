@@ -1,19 +1,29 @@
 import type { ReactNode } from "react";
+import { getSiteContactForPublic } from "../site-settings/load-contact";
 import { PortraitTemplateAssets } from "./assets-head";
 import { renderPortraitFooterHtml, renderPortraitHeaderHtml } from "./render-chrome";
 import { PortraitMobileNavScript } from "./mobile-nav-script";
 
-export function SitePublicShell({
+export async function SitePublicShell({
   children,
   headerPageId = "index",
   loginHref = "/login",
 }: {
   children: ReactNode;
-  headerPageId?: "index" | "about" | "team" | "service" | "project";
+  headerPageId?:
+    | "index"
+    | "about"
+    | "team"
+    | "service"
+    | "project"
+    | "blog"
+    | "blog-details"
+    | "service-details";
   loginHref?: string;
 }) {
+  const contact = await getSiteContactForPublic();
   const headerHtml = renderPortraitHeaderHtml(headerPageId, { loginHref });
-  const footerHtml = renderPortraitFooterHtml("index", false);
+  const footerHtml = renderPortraitFooterHtml("index", false, { contact });
   return (
     <div className="ai-agency" dir="rtl" lang="fa">
       <PortraitTemplateAssets />

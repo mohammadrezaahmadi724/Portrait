@@ -10,8 +10,10 @@ import {
 import { OrderEngineError } from "../store/order-errors";
 import {
   computeUpgradeProration,
+  computeUpgradeProrationSegments,
   prorationToSnapshot,
 } from "./upgrade-proration";
+import { buildUpgradeProrationSegments } from "./build-proration-segments";
 import { subscriptionCurrentPeriodPaidAmount } from "./period-paid-amount";
 import { isUpgradeProrationSnapshotStale } from "./upgrade-snapshot-age";
 
@@ -92,13 +94,17 @@ export async function applyUpgradeProrationToOrder(orderId: string) {
 
   const periodStart = sub.currentPeriodStart ?? sub.startedAt;
   const now = new Date();
-  const pr = computeUpgradeProration({
-    periodStart,
-    periodEnd: sub.endsAt,
-    paidAmount,
-    targetPrice: plan.priceAmount,
-    now,
-  });
+  const billingSegments = await buildUpgradeProrationSegments(db, sub);
+  const pr =
+    billingSegments.length > 1
+      ? computeUpgradeProrationSegments(billingSegments, plan.priceAmount, now)
+      : computeUpgradeProration({
+          periodStart,
+          periodEnd: sub.endsAt,
+          paidAmount,
+          targetPrice: plan.priceAmount,
+          now,
+        });
   if (!pr.ok) {
     throw new OrderEngineError("invalid", "error" in pr ? pr.error : "proration failed", 400);
   }

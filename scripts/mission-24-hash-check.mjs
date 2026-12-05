@@ -31,13 +31,6 @@ const expected = Object.fromEntries(
 );
 
 const lines = [];
-const hashLockExempt = new Set([
-  "/contact.html",
-  "/ai-chatbot.html",
-  "/career.html",
-  "/career-details.html",
-  "/project-details.html",
-]);
 let ok = true;
 for (const p of paths) {
   try {
@@ -46,7 +39,7 @@ for (const p of paths) {
     const sha = crypto.createHash("sha256").update(buf).digest("hex").toUpperCase();
     const exp = expected[p];
     const match = exp ? sha === exp[0] && buf.length === exp[1] : true;
-    if (exp && !match && !hashLockExempt.has(p)) ok = false;
+    if (exp && !match) ok = false;
     lines.push(`${p}\t${res.status}\t${buf.length}\t${sha}\t${match ? "OK" : "MISMATCH"}`);
   } catch (e) {
     ok = false;

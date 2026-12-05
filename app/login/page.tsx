@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { sanitizeLoginNextPath } from "../../lib/auth/validate-login-next";
 import { SitePublicShell } from "../../lib/portrait-chrome/site-public-shell";
 import { loginPublicAction } from "./actions";
 
@@ -12,8 +14,11 @@ export default async function PublicLoginPage({
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
   const { next, error } = await searchParams;
-  const safeNext =
-    next && next.startsWith("/") && !next.startsWith("//") ? next : "/panel";
+  const h = await headers();
+  const origin = h.get("x-forwarded-host")
+    ? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host")}`
+    : "http://localhost:3000";
+  const safeNext = sanitizeLoginNextPath(next, origin);
   const errMsg =
     error === "credentials"
       ? "ایمیل یا رمز عبور نادرست است."

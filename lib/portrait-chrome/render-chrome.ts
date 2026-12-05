@@ -1,5 +1,7 @@
 import { renderSiteHeaderHtml } from "../../components/site-header.js";
 import { renderSiteFooterHtml } from "../../components/site-footer.js";
+import type { SiteContact } from "../site-settings/defaults";
+import { getSiteContactSync } from "../site-settings/sync-contact";
 import { absolutizeRelativeUrlsInHtml } from "./absolutize-urls";
 import { stripHeaderNavActiveClasses } from "./nav-inactive";
 
@@ -23,7 +25,11 @@ export function renderPortraitHeaderHtml(
 
 export function renderPortraitFooterHtml(
   navPageId: StyleOnePageId = "index",
-  footerWow = false
+  footerWow = false,
+  options?: { contact?: SiteContact }
 ) {
-  return absolutizeRelativeUrlsInHtml(renderSiteFooterHtml(navPageId, footerWow));
+  const contact = options?.contact ?? getSiteContactSync();
+  return absolutizeRelativeUrlsInHtml(
+    renderSiteFooterHtml(navPageId, footerWow, { contact })
+  );
 }
