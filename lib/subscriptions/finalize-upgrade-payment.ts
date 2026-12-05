@@ -1,11 +1,11 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { PortraitDbTx } from "../../db/client";
 import {
   shopOrderItems,
   shopOrders,
-  shopPlans,
   shopSubscriptions,
 } from "../../db/schema";
+import { OrderEngineError } from "../store/order-errors";
 import { upgradeSubscriptionPlanInTx } from "./lifecycle";
 
 export async function finalizeUpgradeSubscriptionInTx(
@@ -15,13 +15,6 @@ export async function finalizeUpgradeSubscriptionInTx(
 ): Promise<"ok" | "refund_required" | "skip"> {
   const [order] = await tx.select().from(shopOrders).where(eq(shopOrders.id, orderId)).limit(1);
   if (!order) return "skip";
-  const meta = order.metadata as {
-    upgradeProration?: Record<string, string>;
-    upgradeCompleted?: boolean;
-  };
-  const snap = meta.upgradeProration;
-  if (!snap?.subscriptionId || !snap.charge || !snap.periodEnd) return "skip";
-  if (meta.upgradeCompleted) return "ok";
 
   const [item] = await tx
     .select()
@@ -33,14 +26,25 @@ export async function finalizeUpgradeSubscriptionInTx(
     targetPlanId?: string;
     upgradeCompleted?: boolean;
   };
-  if (cfg?.upgradeCompleted) return "ok";
-  if (!cfg?.upgradeSubscriptionId || !cfg.targetPlanId) return "refund_required";
+  const isUpgradeOrder = Boolean(cfg?.upgradeSubscriptionId && cfg?.targetPlanId);
 
-  const [sub] = await tx
+  const meta = order.metadata as {
+    upgradeProration?: Record<string, string>;
+    upgradeCompleted?: boolean;
+  };
+  const snap = meta.upgradeProration;
+  if (isUpgradeOrder && (!snap?.subscriptionId || !snap.charge || !snap.periodEnd)) {
+    return "refund_required";
+  }
+  if (!snap?.subscriptionId || !snap.charge || !snap.periodEnd) return "skip";
+  if (meta.upgradeCompleted || cfg?.upgradeCompleted) return "ok";
+
+  const locked = await tx
     .select()
     .from(shopSubscriptions)
     .where(eq(shopSubscriptions.id, snap.subscriptionId))
-    .limit(1);
+    .for("update");
+  const sub = locked[0];
   if (!sub || sub.status !== "active") return "refund_required";
   if (sub.endsAt.toISOString() !== snap.periodEnd) return "refund_required";
 
@@ -52,11 +56,20 @@ export async function finalizeUpgradeSubscriptionInTx(
   const charge = BigInt(snap.charge);
   if (paymentAmount !== charge) return "refund_required";
 
-  await upgradeSubscriptionPlanInTx(tx, {
-    subscriptionId: cfg.upgradeSubscriptionId,
-    targetPlanId: cfg.targetPlanId,
-    userId: order.userId!,
-  });
+  if (!cfg?.upgradeSubscriptionId || !cfg.targetPlanId || !order.userId) {
+    return "refund_required";
+  }
+
+  try {
+    await upgradeSubscriptionPlanInTx(tx, {
+      subscriptionId: cfg.upgradeSubscriptionId,
+      targetPlanId: cfg.targetPlanId,
+      userId: order.userId,
+    });
+  } catch (e) {
+    if (e instanceof OrderEngineError) return "refund_required";
+    return "refund_required";
+  }
 
   await tx
     .update(shopOrderItems)

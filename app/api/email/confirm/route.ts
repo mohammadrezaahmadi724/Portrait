@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import { isModuleEnabled } from "../../../../lib/modules/registry";
 import { confirmEmailSubscriber } from "../../../../lib/email/subscriber-token";
 
+async function emailConfirmAllowed() {
+  const marketing = await isModuleEnabled("email_marketing");
+  const transactional = await isModuleEnabled("email_transactional");
+  return marketing || transactional;
+}
+
 function confirmFormHtml(token: string) {
   return `<!DOCTYPE html>
 <html lang="fa" dir="rtl">
@@ -16,7 +22,7 @@ function confirmFormHtml(token: string) {
 }
 
 export async function GET(request: Request) {
-  if (!(await isModuleEnabled("email_marketing"))) {
+  if (!(await emailConfirmAllowed())) {
     return new NextResponse("module disabled", { status: 403 });
   }
   const token = new URL(request.url).searchParams.get("token") ?? "";
@@ -28,7 +34,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!(await isModuleEnabled("email_marketing"))) {
+  if (!(await emailConfirmAllowed())) {
     return new NextResponse("module disabled", { status: 403 });
   }
   const form = await request.formData().catch(() => null);

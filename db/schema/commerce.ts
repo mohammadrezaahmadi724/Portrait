@@ -148,6 +148,8 @@ export const shopSubscriptionRenewals = pgTable(
     subscriptionId: uuid("subscription_id")
       .notNull()
       .references(() => shopSubscriptions.id),
+    billingPeriodStart: timestamp("billing_period_start", { withTimezone: true }),
+    billingPeriodEnd: timestamp("billing_period_end", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({

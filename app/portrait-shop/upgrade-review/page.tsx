@@ -31,16 +31,26 @@ export default async function UpgradeReviewPage({
   const snap = (order.metadata as { upgradeProration?: Record<string, string> })?.upgradeProration;
   if (!snap?.targetPrice || !snap.charge) notFound();
 
+  const totalSec = Number(snap.totalSeconds ?? "0");
+  const remSec = Number(snap.remainingSeconds ?? "0");
+  const remDays =
+    totalSec > 0 ? Math.max(0, Math.round((remSec / totalSec) * 30)) : 0;
+  const totalDays = 30;
+
   return (
     <>
       <h1 style={{ marginTop: 0 }}>بررسی ارتقای اشتراک</h1>
       <ul className="shop-muted" style={{ lineHeight: 1.8 }}>
-        <li>قیمت پلن مقصد: {formatRialFa(BigInt(snap.targetPrice))}</li>
-        <li>اعتبار دورهٔ جاری: {formatRialFa(BigInt(snap.credit ?? "0"))}</li>
-        <li>مبلغ قابل پرداخت: {formatRialFa(BigInt(snap.charge))}</li>
-        {snap.creditExcess && BigInt(snap.creditExcess) > BigInt(0) ? (
-          <li>مازاد اعتبار (ثبت‌شده): {formatRialFa(BigInt(snap.creditExcess))}</li>
-        ) : null}
+        <li>
+          زمان باقی‌مانده: {remDays} روز از {totalDays} روز دوره
+        </li>
+        <li>قیمت پلن فعلی (دوره): {formatRialFa(BigInt(snap.paidAmount ?? "0"))}</li>
+        <li>قیمت پلن مقصد (کامل): {formatRialFa(BigInt(snap.targetPrice))}</li>
+        <li>
+          مابه‌التفاوت قیمت (کامل):{" "}
+          {formatRialFa(BigInt(snap.priceDiff ?? String(BigInt(snap.targetPrice) - BigInt(snap.paidAmount ?? "0"))))}
+        </li>
+        <li>مبلغ نهایی قابل پرداخت: {formatRialFa(BigInt(snap.charge))}</li>
       </ul>
       <form action={continueUpgradeCheckout}>
         <input type="hidden" name="orderId" value={orderId} />

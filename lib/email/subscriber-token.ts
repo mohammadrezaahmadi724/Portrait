@@ -22,6 +22,7 @@ export async function confirmEmailSubscriber(rawToken: string) {
     getDb() as unknown as EmailSubscriberDb | null,
     emailSubscribers,
     emailSubscribers.confirmTokenHash,
+    emailSubscribers.confirmExpiresAt,
     emailSubscribers.id,
     rawToken
   );

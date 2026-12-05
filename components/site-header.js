@@ -211,13 +211,25 @@ function parseAttrs(s) {
  * @param {StyleOnePageId} pageId
  * @returns {string}
  */
-export function renderSiteHeaderHtml(pageId) {
+/**
+ * @param {StyleOnePageId} pageId
+ * @param {{ loginHref?: string }} [options]
+ */
+export function renderSiteHeaderHtml(pageId, options) {
   const patches = HEADER_PATCHES[pageId] || [];
   const lines = BASE_HEADER_LINES.slice();
   for (const [idx, line] of patches) {
     if (idx < lines.length) lines[idx] = line;
   }
-  return lines.join("\n");
+  let html = lines.join("\n");
+  const loginHref = options?.loginHref?.trim();
+  if (loginHref) {
+    html = html.replace(
+      /<a class="thm-btn" href="contact\.html">عضویت<\/a>/,
+      `<a class="thm-btn" href="${loginHref.replace(/"/g, "&quot;")}">ورود</a>`
+    );
+  }
+  return html;
 }
 
 /**

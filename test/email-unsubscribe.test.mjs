@@ -33,7 +33,7 @@ test("confirmEmailSubscriber without db", async () => {
   const { confirmEmailSubscriberWithDb } = await import(
     "../lib/email/subscriber-token-ops.ts"
   );
-  const out = await confirmEmailSubscriberWithDb(null, {}, {}, {}, "x");
+  const out = await confirmEmailSubscriberWithDb(null, {}, {}, {}, {}, "x");
   assert.equal(out.ok, false);
   assert.equal(out.status, 503);
 });

@@ -14,6 +14,12 @@ export const PORTRAIT_MODULE_DEFINITIONS: ModuleDefinition[] = [
     defaultEnabled: true,
   },
   {
+    key: "cms_site_pages",
+    label: "صفحات عمومی سایت",
+    description: "مهاجرت HTML به Next با بخش‌های ساختاری؛ پیش‌فرض خاموش.",
+    defaultEnabled: false,
+  },
+  {
     key: "cms_pages",
     label: "CMS صفحه",
     description: "صفحات جدید تحت /portrait-cms/pages/؛ جایگزین HTML فعلی نیست.",

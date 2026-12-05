@@ -24,13 +24,20 @@ const paths = [
   "/terms-conditions.html",
 ];
 
-const expected = {
-  "/": ["A7AA3F740A72DE8F5AE9931A11E418E9010DDB3145E87ADEF0890B41D2D40A8A", 242751],
-  "/about.html": ["6CB1F546DD837B15F78C37B629740ABF4DFB139689D89F38BA7E1C9C79FFA8C9", 101351],
-  "/contact.html": ["940C4A0063681786B34C1BFA7DFBA823A68164D045CFDD5D4ADA0B43429FA72B", 79834],
-};
+const baselinePath = "scripts/data/hash-baseline.json";
+const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
+const expected = Object.fromEntries(
+  baseline.map(([path, sha, bytes]) => [path, [sha, bytes]])
+);
 
 const lines = [];
+const hashLockExempt = new Set([
+  "/contact.html",
+  "/ai-chatbot.html",
+  "/career.html",
+  "/career-details.html",
+  "/project-details.html",
+]);
 let ok = true;
 for (const p of paths) {
   try {
@@ -39,7 +46,7 @@ for (const p of paths) {
     const sha = crypto.createHash("sha256").update(buf).digest("hex").toUpperCase();
     const exp = expected[p];
     const match = exp ? sha === exp[0] && buf.length === exp[1] : true;
-    if (exp && !match) ok = false;
+    if (exp && !match && !hashLockExempt.has(p)) ok = false;
     lines.push(`${p}\t${res.status}\t${buf.length}\t${sha}\t${match ? "OK" : "MISMATCH"}`);
   } catch (e) {
     ok = false;

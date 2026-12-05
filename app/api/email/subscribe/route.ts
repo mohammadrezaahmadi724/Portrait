@@ -13,6 +13,7 @@ import {
   checkScopedRateLimit,
 } from "../../../../lib/rate-limit/ip-bucket";
 import { isTrustProxyEnabled, clientIpFromRequest } from "../../../../lib/http/client-ip";
+import { readSessionFromCookies } from "../../../../lib/auth/session-cookie";
 
 function confirmTtlHours(): number | null {
   const raw = process.env.EMAIL_CONFIRM_TOKEN_TTL_HOURS?.trim();
@@ -33,15 +34,21 @@ export async function POST(request: Request) {
   if (!isValidEmailAddress(email)) {
     return NextResponse.json({ error: "invalid email" }, { status: 400 });
   }
-  const domain = email.split("@")[1] ?? "unknown";
-  if (!(await checkScopedRateLimit(`email_sub:${domain}`, "email_subscribe_domain", 30))) {
+  const emailHash = createHash("sha256").update(email).digest("hex").slice(0, 24);
+  if (!(await checkScopedRateLimit(`email_sub_addr:${emailHash}`, "email_subscribe_addr", 5))) {
     return NextResponse.json({ error: "rate limit" }, { status: 429 });
   }
-  const sessScope = request.headers.get("cookie")?.includes("portrait_session")
-    ? "known"
-    : "anon";
-  if (!(await checkScopedRateLimit(`email_sub_sess:${sessScope}`, "email_subscribe_sess", 20))) {
-    return NextResponse.json({ error: "rate limit" }, { status: 429 });
+  const session = await readSessionFromCookies();
+  if (session?.uid) {
+    if (
+      !(await checkScopedRateLimit(
+        `email_sub_uid:${session.uid}`,
+        "email_subscribe_user",
+        10
+      ))
+    ) {
+      return NextResponse.json({ error: "rate limit" }, { status: 429 });
+    }
   }
   if (isTrustProxyEnabled()) {
     const ip = clientIpFromRequest(request);
@@ -74,6 +81,7 @@ export async function POST(request: Request) {
       .set({
         status: "pending",
         confirmTokenHash: confirmHash,
+        confirmExpiresAt: confirmExpiresAt ?? null,
         ...(unsubHash ? { unsubscribeTokenHash: unsubHash } : {}),
         consentSource: "api_subscribe",
         consentedAt: null,
@@ -94,6 +102,7 @@ export async function POST(request: Request) {
         email,
         status: "pending",
         confirmTokenHash: confirmHash,
+        confirmExpiresAt: confirmExpiresAt ?? null,
         unsubscribeTokenHash: placeholderHash,
         consentSource: "api_subscribe",
       })

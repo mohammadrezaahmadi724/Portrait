@@ -25,15 +25,27 @@ export async function subscriptionCurrentPeriodPaidAmount(
   const renewals = await db
     .select({
       orderId: shopOrderItems.orderId,
-      createdAt: shopSubscriptionRenewals.createdAt,
+      billingPeriodStart: shopSubscriptionRenewals.billingPeriodStart,
     })
     .from(shopSubscriptionRenewals)
     .innerJoin(shopOrderItems, eq(shopOrderItems.id, shopSubscriptionRenewals.orderItemId))
     .where(eq(shopSubscriptionRenewals.subscriptionId, subscriptionId))
     .orderBy(desc(shopSubscriptionRenewals.createdAt));
 
-  const renewalInPeriod = renewals.find((r) => r.createdAt >= periodStart);
-  let orderId: string | null = renewalInPeriod?.orderId ?? null;
+  const renewalForPeriod = renewals.find(
+    (r) =>
+      r.billingPeriodStart &&
+      r.billingPeriodStart.getTime() === periodStart.getTime()
+  );
+  let orderId: string | null = renewalForPeriod?.orderId ?? null;
+
+  if (!orderId) {
+    const legacy = renewals.find(
+      (r) => r.billingPeriodStart == null && renewals.length > 0
+    );
+    orderId = legacy?.orderId ?? null;
+  }
+
   if (!orderId && sub.sourceOrderItemId) {
     const [item] = await db
       .select({ orderId: shopOrderItems.orderId })

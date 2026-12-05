@@ -1,18 +1,19 @@
 import nodemailer from "nodemailer";
+import type { Transporter } from "nodemailer";
 import { isModuleEnabled } from "../modules/registry";
 import { listUnsubscribeHeaders } from "./list-unsubscribe-headers";
 import { isValidEmailAddress, sanitizeEmailHeaders } from "./email-address";
 
 export { listUnsubscribeHeaders };
 
-let cachedTransport: nodemailer.Transporter | null | undefined;
+let cachedTransport: Transporter | null | undefined;
 
 function smtpUrl(): string | null {
   const url = process.env.SMTP_URL?.trim();
   return url || null;
 }
 
-function getTransport(): nodemailer.Transporter | null {
+function getTransport(): Transporter | null {
   if (cachedTransport !== undefined) return cachedTransport;
   const url = smtpUrl();
   if (!url) {
@@ -20,9 +21,13 @@ function getTransport(): nodemailer.Transporter | null {
     return null;
   }
   try {
-    cachedTransport = nodemailer.createTransport(url, {
+    cachedTransport = nodemailer.createTransport({
+      url,
       disableFileAccess: true,
       disableUrlAccess: true,
+      connectionTimeout: 60_000,
+      greetingTimeout: 30_000,
+      socketTimeout: 90_000,
     });
   } catch {
     cachedTransport = null;

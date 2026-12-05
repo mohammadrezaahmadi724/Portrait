@@ -4,6 +4,7 @@ import { shopOrders, shopPayments } from "../../db/schema";
 import { enqueuePostOrderPaidInTx } from "./post-order-enqueue";
 import { finalizeUpgradeSubscriptionInTx } from "../subscriptions/finalize-upgrade-payment";
 import { enqueueOrderReceiptNotificationsInTx } from "../jobs/order-receipt-notify";
+import { enqueueManualRefundInTx } from "./manual-refund-queue";
 
 async function markOrderPaidInTx(tx: PortraitDbTx, orderId: string) {
   const [updated] = await tx
@@ -54,6 +55,11 @@ export async function completePaidOrderInTx(
         lastError: "upgrade validation failed",
       })
       .where(eq(shopPayments.id, payment.id));
+    await enqueueManualRefundInTx(tx, {
+      paymentId: payment.id,
+      orderId: payment.orderId,
+      reason: "upgrade_validation_failed",
+    });
     return {
       ok: false,
       status: 409,

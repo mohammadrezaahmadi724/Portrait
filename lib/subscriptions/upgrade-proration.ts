@@ -11,10 +11,10 @@ export type UpgradeProrationResult =
       ok: true;
       remainingSeconds: number;
       totalSeconds: number;
-      credit: bigint;
-      targetPrice: bigint;
+      priceDiff: bigint;
       charge: bigint;
-      creditExcess: bigint;
+      paidAmount: bigint;
+      targetPrice: bigint;
     }
   | { ok: false; error: string };
 
@@ -26,6 +26,7 @@ function halfUpDivide(numerator: bigint, denominator: bigint): bigint {
   return sign * ((a + b / BigInt(2)) / b);
 }
 
+/** مابه‌التفاوت قیمت پلن برای زمان باقی‌مانده؛ پایان دوره عوض نمی‌شود */
 export function computeUpgradeProration(input: UpgradeProrationInput): UpgradeProrationResult {
   const startMs = input.periodStart.getTime();
   const endMs = input.periodEnd.getTime();
@@ -38,26 +39,31 @@ export function computeUpgradeProration(input: UpgradeProrationInput): UpgradePr
   if (remainingSeconds < 0) remainingSeconds = 0;
   if (remainingSeconds > totalSeconds) remainingSeconds = totalSeconds;
 
-  const credit =
-    remainingSeconds === 0
-      ? BigInt(0)
-      : halfUpDivide(input.paidAmount * BigInt(remainingSeconds), BigInt(totalSeconds));
-  const targetPrice = input.targetPrice;
-  let charge = targetPrice - credit;
-  let creditExcess = BigInt(0);
-  if (charge < BigInt(0)) {
-    creditExcess = -charge;
-    charge = BigInt(0);
+  if (remainingSeconds === 0) {
+    return { ok: false, error: "تمدید کنید" };
+  }
+
+  const priceDiff = input.targetPrice - input.paidAmount;
+  if (priceDiff <= BigInt(0)) {
+    return { ok: false, error: "تمدید کنید" };
+  }
+
+  const charge = halfUpDivide(
+    priceDiff * BigInt(remainingSeconds),
+    BigInt(totalSeconds)
+  );
+  if (charge <= BigInt(0)) {
+    return { ok: false, error: "تمدید کنید" };
   }
 
   return {
     ok: true,
     remainingSeconds,
     totalSeconds,
-    credit,
-    targetPrice,
+    priceDiff,
     charge,
-    creditExcess,
+    paidAmount: input.paidAmount,
+    targetPrice: input.targetPrice,
   };
 }
 
@@ -66,12 +72,11 @@ export type UpgradeProrationSnapshot = {
   periodStart: string;
   periodEnd: string;
   paidAmount: string;
+  targetPrice: string;
+  priceDiff: string;
   remainingSeconds: number;
   totalSeconds: number;
-  credit: string;
-  targetPrice: string;
   charge: string;
-  creditExcess: string;
   computedAt: string;
 };
 
@@ -85,12 +90,11 @@ export function prorationToSnapshot(
     periodStart: input.periodStart.toISOString(),
     periodEnd: input.periodEnd.toISOString(),
     paidAmount: input.paidAmount.toString(),
+    targetPrice: input.targetPrice.toString(),
+    priceDiff: result.priceDiff.toString(),
     remainingSeconds: result.remainingSeconds,
     totalSeconds: result.totalSeconds,
-    credit: result.credit.toString(),
-    targetPrice: result.targetPrice.toString(),
     charge: result.charge.toString(),
-    creditExcess: result.creditExcess.toString(),
     computedAt: input.now.toISOString(),
   };
 }

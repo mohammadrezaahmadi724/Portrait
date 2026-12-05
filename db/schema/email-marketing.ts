@@ -18,6 +18,7 @@ export const emailSubscribers = pgTable(
     consentSource: text("consent_source"),
     consentedAt: timestamp("consented_at", { withTimezone: true }),
     confirmTokenHash: text("confirm_token_hash"),
+    confirmExpiresAt: timestamp("confirm_expires_at", { withTimezone: true }),
     unsubscribeTokenHash: text("unsubscribe_token_hash").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

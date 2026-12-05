@@ -16,6 +16,12 @@ const ZARINPAL_API = {
   sandbox: "https://sandbox.zarinpal.com/pg/v4/payment",
 };
 
+/** مستند رسمی reverse: payment.zarinpal.com (نه api.zarinpal.com) */
+const ZARINPAL_REVERSE_API = {
+  production: "https://payment.zarinpal.com/pg/v4/payment",
+  sandbox: "https://sandbox.zarinpal.com/pg/v4/payment",
+};
+
 const ZARINPAL_START = {
   production: "https://www.zarinpal.com/pg/StartPay",
   sandbox: "https://sandbox.zarinpal.com/pg/StartPay",
@@ -155,7 +161,7 @@ export async function zarinpalReversePayment(authority: string): Promise<
   if (!c) {
     return { ok: false, error: "ZARINPAL_MERCHANT_ID not set" };
   }
-  const base = c.sandbox ? ZARINPAL_API.sandbox : ZARINPAL_API.production;
+  const base = c.sandbox ? ZARINPAL_REVERSE_API.sandbox : ZARINPAL_REVERSE_API.production;
   let res: Response;
   try {
     res = await fetch(`${base}/reverse.json`, {

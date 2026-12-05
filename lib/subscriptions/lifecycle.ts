@@ -137,9 +137,10 @@ export async function renewSubscriptionInTx(tx: PortraitDbTx, subscriptionId: st
     if (plan[0]?.durationDays) durationDays = plan[0].durationDays;
   }
   const now = new Date();
-  const base = sub.endsAt > now && sub.status === "active" ? sub.endsAt : now;
+  const earlyRenew = sub.status === "active" && sub.endsAt > now;
+  const periodStart = earlyRenew ? sub.endsAt : now;
+  const base = earlyRenew ? sub.endsAt : now;
   const ends = new Date(base.getTime() + durationDays * 86400000);
-  const periodStart = sub.status === "active" && sub.endsAt > now ? now : now;
   const [updated] = await tx
     .update(shopSubscriptions)
     .set({
@@ -150,7 +151,7 @@ export async function renewSubscriptionInTx(tx: PortraitDbTx, subscriptionId: st
     })
     .where(eq(shopSubscriptions.id, subscriptionId))
     .returning();
-  return updated;
+  return { subscription: updated, billingPeriodStart: periodStart, billingPeriodEnd: ends };
 }
 
 export async function upgradeSubscriptionPlanInTx(
@@ -192,5 +193,8 @@ export async function upgradeSubscriptionPlanInTx(
 export async function renewSubscriptionAfterPayment(subscriptionId: string) {
   const db = getDb();
   if (!db) throw new Error("DATABASE_URL not configured");
-  return db.transaction((tx) => renewSubscriptionInTx(tx, subscriptionId));
+  return db.transaction(async (tx) => {
+    const out = await renewSubscriptionInTx(tx, subscriptionId);
+    return out.subscription;
+  });
 }

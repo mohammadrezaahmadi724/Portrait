@@ -14,7 +14,6 @@ import { createFulfillmentForOrderItem } from "../fulfillment/dispatch";
 import {
   createSubscriptionForOrderItem,
   renewSubscriptionInTx,
-  upgradeSubscriptionPlanAfterPayment,
 } from "../subscriptions/lifecycle";
 import { applyWalletDelta } from "../wallet/ledger";
 import { isModuleEnabled } from "../modules/registry";
@@ -110,27 +109,20 @@ export async function runPostOrderPaid(orderId: string) {
 
     if (cfg.renewSubscriptionId) {
       await db.transaction(async (tx) => {
+        const renewed = await renewSubscriptionInTx(tx, cfg.renewSubscriptionId!);
         try {
           await tx.insert(shopSubscriptionRenewals).values({
             orderItemId: item.id,
             subscriptionId: cfg.renewSubscriptionId!,
+            billingPeriodStart: renewed.billingPeriodStart,
+            billingPeriodEnd: renewed.billingPeriodEnd,
           });
         } catch (e) {
           if (!isPgUniqueViolation(e)) throw e;
-          return;
         }
-        await renewSubscriptionInTx(tx, cfg.renewSubscriptionId!);
       });
     } else if (cfg.upgradeSubscriptionId && cfg.targetPlanId) {
-      const orderMeta = order.metadata as { upgradeCompleted?: boolean };
-      if (!orderMeta.upgradeCompleted) {
-        await upgradeSubscriptionPlanAfterPayment({
-          subscriptionId: cfg.upgradeSubscriptionId,
-          targetPlanId: cfg.targetPlanId,
-          paidOrderId: orderId,
-          userId: order.userId,
-        });
-      }
+      /* ارتقا فقط در finalize پرداخت اعمال می‌شود */
     } else if (cfg.productType === "subscription" && item.productId) {
       await createSubscriptionForOrderItem({
         userId: order.userId,

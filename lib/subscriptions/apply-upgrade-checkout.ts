@@ -1,6 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import { getDb } from "../../db/client";
-import { shopOrderItems, shopOrders, shopPlans, shopSubscriptions } from "../../db/schema";
+import {
+  shopOrderItems,
+  shopOrders,
+  shopPayments,
+  shopPlans,
+  shopSubscriptions,
+} from "../../db/schema";
 import { OrderEngineError } from "../store/order-errors";
 import {
   computeUpgradeProration,
@@ -14,6 +20,12 @@ export async function refreshUpgradeProrationIfStale(orderId: string, paymentCre
   if (!db) return;
   const [order] = await db.select().from(shopOrders).where(eq(shopOrders.id, orderId)).limit(1);
   if (!order || order.status !== "pending_payment") return;
+  const livePay = await db
+    .select()
+    .from(shopPayments)
+    .where(and(eq(shopPayments.orderId, orderId), eq(shopPayments.status, "initiated")))
+    .limit(1);
+  if (livePay[0]?.authority) return;
   const meta = order.metadata as { upgradeProration?: { computedAt?: string } };
   const computedAt = meta.upgradeProration?.computedAt;
   if (!computedAt || !isUpgradeProrationSnapshotStale(computedAt, paymentCreatedAt)) return;

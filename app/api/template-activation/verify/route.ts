@@ -7,8 +7,12 @@ import {
 } from "../../../../lib/rate-limit/ip-bucket";
 import { isTrustProxyEnabled } from "../../../../lib/http/client-ip";
 import { createHash } from "crypto";
+import { isModuleEnabled } from "../../../../lib/modules/registry";
 
 export async function POST(request: Request) {
+  if (!(await isModuleEnabled("template_activation_token"))) {
+    return NextResponse.json({ valid: false, reason: "module disabled" }, { status: 403 });
+  }
   const parsed = await parseJsonBody<{
     domain?: string;
     token?: string;

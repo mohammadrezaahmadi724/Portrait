@@ -13,8 +13,11 @@ type StyleOnePageId =
   | "blog-details"
   | "project";
 
-export function renderPortraitHeaderHtml(navPageId: StyleOnePageId = "about") {
-  const raw = renderSiteHeaderHtml(navPageId);
+export function renderPortraitHeaderHtml(
+  navPageId: StyleOnePageId = "about",
+  options?: { loginHref?: string }
+) {
+  const raw = renderSiteHeaderHtml(navPageId, options);
   return stripHeaderNavActiveClasses(absolutizeRelativeUrlsInHtml(raw));
 }
 

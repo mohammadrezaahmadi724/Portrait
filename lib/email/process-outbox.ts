@@ -1,4 +1,4 @@
-import { sql, eq } from "drizzle-orm";
+import { sql, eq, and } from "drizzle-orm";
 import { getDb } from "../../db/client";
 import { emailOutbox } from "../../db/schema";
 import { isModuleEnabled } from "../modules/registry";
@@ -49,11 +49,16 @@ export async function runEmailOutboxBatch(limit = BATCH) {
   let sent = 0;
   let skipped = 0;
   for (const row of rows) {
+    const leaseGuard = and(
+      eq(emailOutbox.id, row.id),
+      eq(emailOutbox.status, "sending"),
+      eq(emailOutbox.lockedUntil, row.lockedUntil)
+    );
     if (row.attempts > MAX_ATTEMPTS) {
       await db
         .update(emailOutbox)
         .set({ status: "failed", lastError: "max attempts", lockedUntil: null, updatedAt: new Date() })
-        .where(eq(emailOutbox.id, row.id));
+        .where(leaseGuard);
       continue;
     }
     const kindOn =
@@ -71,7 +76,7 @@ export async function runEmailOutboxBatch(limit = BATCH) {
           lockedUntil: null,
           updatedAt: new Date(),
         })
-        .where(eq(emailOutbox.id, row.id));
+        .where(leaseGuard);
       skipped += 1;
       continue;
     }
@@ -84,7 +89,7 @@ export async function runEmailOutboxBatch(limit = BATCH) {
           lockedUntil: null,
           updatedAt: new Date(),
         })
-        .where(eq(emailOutbox.id, row.id));
+        .where(leaseGuard);
       skipped += 1;
       continue;
     }
@@ -103,7 +108,7 @@ export async function runEmailOutboxBatch(limit = BATCH) {
             lockedUntil: null,
             updatedAt: new Date(),
           })
-          .where(eq(emailOutbox.id, row.id));
+          .where(leaseGuard);
         continue;
       }
       result = await sendEmailMarketing({
@@ -124,7 +129,7 @@ export async function runEmailOutboxBatch(limit = BATCH) {
       await db
         .update(emailOutbox)
         .set({ status: "sent", lastError: null, lockedUntil: null, updatedAt: new Date() })
-        .where(eq(emailOutbox.id, row.id));
+        .where(leaseGuard);
       sent += 1;
     } else {
       const next = new Date(Date.now() + backoffMs(row.attempts));
@@ -137,7 +142,7 @@ export async function runEmailOutboxBatch(limit = BATCH) {
           lockedUntil: null,
           updatedAt: new Date(),
         })
-        .where(eq(emailOutbox.id, row.id));
+        .where(leaseGuard);
     }
   }
   return { ok: true as const, message: `sent=${sent} skipped=${skipped}` };
