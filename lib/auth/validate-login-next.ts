@@ -18,9 +18,9 @@ export function sanitizeLoginNextPath(next: string | null | undefined, origin: s
   if (parsed.origin !== base.origin) return fallback;
   if (parsed.pathname.includes("\\")) return fallback;
 
-  const path = `${parsed.pathname}${parsed.search}${parsed.hash}`;
-  if (!ALLOWED_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) {
+  const pathname = parsed.pathname;
+  if (!ALLOWED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return fallback;
   }
-  return path;
+  return `${pathname}${parsed.search}${parsed.hash}`;
 }

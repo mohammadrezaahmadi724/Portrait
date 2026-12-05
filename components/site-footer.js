@@ -20,7 +20,7 @@ function escapeHtmlText(text) {
 function applyContactPatchToFooterHtml(html, contact) {
   const email = escapeHtmlText(contact.email);
   const address = escapeHtmlText(contact.address);
-  const phoneDisplay = escapeHtmlText(contact.phoneDisplay);
+  const phoneDisplay = `<bdi dir="ltr">${escapeHtmlText(contact.phoneDisplay)}</bdi>`;
   const phoneHref = escapeHtmlText(contact.phoneLink);
   let out = html;
   out = out.replace(

@@ -4,10 +4,15 @@ import { siteSettings } from "../../db/schema/site-settings";
 import { isModuleEnabled } from "../modules/registry";
 import type { SiteContact } from "./defaults";
 import { SITE_CONTACT_DEFAULTS } from "./defaults";
+import { parsePublishedSiteContact } from "./parse-contact";
 import {
   invalidateSiteContactSyncCache,
+  registerSiteContactRefresh,
   setSiteContactSyncCache,
+  warmSiteContactSyncCache,
 } from "./sync-contact";
+
+registerSiteContactRefresh(async () => loadSiteContactFromDbOrDefaults());
 
 const KEYS = ["contact_email", "contact_address", "contact_phone_display", "contact_phone_link"] as const;
 
@@ -33,16 +38,20 @@ async function loadSiteContactFromDbOrDefaults(): Promise<SiteContact> {
     .from(siteSettings)
     .where(eq(siteSettings.published, true));
   const map = new Map(rows.map((r) => [r.settingKey, r.settingValue]));
-  const email = map.get("contact_email")?.trim();
-  const address = map.get("contact_address")?.trim();
-  const phoneDisplay = map.get("contact_phone_display")?.trim();
-  const phoneLink = map.get("contact_phone_link")?.trim();
-
-  if (!email || !address || !phoneDisplay || !phoneLink) {
-    return SITE_CONTACT_DEFAULTS;
-  }
-  return { email, address, phoneDisplay, phoneLink };
+  return (
+    parsePublishedSiteContact({
+      email: map.get("contact_email") ?? "",
+      address: map.get("contact_address") ?? "",
+      phoneDisplay: map.get("contact_phone_display") ?? "",
+      phoneLink: map.get("contact_phone_link") ?? "",
+    }) ?? SITE_CONTACT_DEFAULTS
+  );
 }
+
+/** گرم کردن کش همگام در شروع (اولین import/load در سرور). */
+void loadSiteContactFromDbOrDefaults()
+  .then(warmSiteContactSyncCache)
+  .catch(() => warmSiteContactSyncCache(SITE_CONTACT_DEFAULTS));
 
 export function siteSettingsKeys(): readonly string[] {
   return KEYS;

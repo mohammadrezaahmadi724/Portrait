@@ -1,0 +1,12 @@
+# چک‌لیست دیپلوی (هاست‌agnostic)
+
+- [ ] Node **24.22.3** و PostgreSQL
+- [ ] env طبق [env.md](./env.md) (`DATABASE_URL`, `SESSION_SECRET`, …)
+- [ ] بکاپ + [migrations.md](./migrations.md)
+- [ ] `node db/scripts/create-admin.mjs`
+- [ ] روشن‌کردن ماژول‌ها از `/panel/modules` (ابتدا auth_temp، سپس نیازها)
+- [ ] کرون صف طبق [jobs.md](./jobs.md)
+- [ ] `curl /api/health` → 200 یا 503 با JSON بدون secret
+- [ ] `node scripts/verify-pages.mjs` و smoke
+- [ ] اسکرین‌شات‌های ممیزی (۱۲۸۰/۳۹۰)
+- [ ] برنامهٔ بازگشت: بکاپ DB + نسخهٔ قبلی کد

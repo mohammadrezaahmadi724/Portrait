@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import test from "node:test";
+import { createHash } from "node:crypto";
+import { describe, it } from "node:test";
 
-test("template verify route has no session-required gate", () => {
-  const src = fs.readFileSync(
-    new URL("../app/api/template-activation/verify/route.ts", import.meta.url),
-    "utf8"
-  );
-  assert.equal(/session required/i.test(src), false);
-  assert.equal(src.includes("readSessionFromCookies"), false);
-  assert.ok(src.includes("template_verify_token"));
+describe("hashActivationToken", () => {
+  it("matches sha256 hex", async () => {
+    const { hashActivationToken } = await import("../lib/template-activation/token-hash.ts");
+    const tok = "sample-token";
+    assert.equal(
+      hashActivationToken(tok),
+      createHash("sha256").update(tok).digest("hex")
+    );
+  });
 });

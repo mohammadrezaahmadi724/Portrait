@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { safeErrorForLog } from "../lib/log/safe-error-log";
 
 export default function Error({
   error,
@@ -10,7 +11,7 @@ export default function Error({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error(error);
+    console.error(safeErrorForLog(error));
   }, [error]);
 
   return (

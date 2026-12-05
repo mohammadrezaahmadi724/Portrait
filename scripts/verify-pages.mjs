@@ -9,12 +9,16 @@ const LOCKED_HTML = [
   "/",
   "/about.html",
   "/a.params.html",
+  "/ai-chatbot.html",
   "/ai-marketing.html",
   "/blog-details.html",
   "/blog.html",
+  "/career-details.html",
+  "/career.html",
   "/e.html",
   "/index04b9.html",
   "/privacy-policy.html",
+  "/project-details.html",
   "/project.html",
   "/service-details.html",
   "/service.html",
@@ -104,7 +108,7 @@ for (const p of NEXT_PAGES) {
   );
 }
 
-const outDir = "docs/reports/mission-26";
+const outDir = process.env.PORTRAIT_VERIFY_REPORT ?? "docs/reports/mission-27";
 fs.mkdirSync(outDir, { recursive: true });
 const body =
   lines.join("\n") +

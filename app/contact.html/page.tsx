@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SitePublicShell } from "../../lib/portrait-chrome/site-public-shell";
-import { ContactInfoCards } from "../../lib/cms-site/contact-public-ui";
+import { ContactBreadcrumb, ContactInfoCards } from "../../lib/cms-site/contact-public-ui";
 import { ContactSections } from "../../lib/cms-site/sections/contact-sections";
 import { loadCmsSitePage } from "../../lib/cms-site/load-page";
 import { getSiteContactForPublic } from "../../lib/site-settings/load-contact";
@@ -25,17 +25,13 @@ export default async function ContactHtmlPage({
   const title = page?.title ?? "تماس با ما";
   const intro =
     page?.sections.find((s) => s.sectionType === "contact")?.data?.intro ??
-    "برای ارتباط با تیم Portrait از فرم زیر یا کانال‌های رسمی استفاده کنید. در صورت غیرفعال بودن سرویس، پیام مناسب نمایش داده می‌شود.";
+    "برای ارتباط با تیم Portrait از کانال‌های رسمی زیر استفاده کنید.";
 
   return (
     <SitePublicShell headerPageId="index" loginHref="/login">
-      <section className="breadcrumb pt-200 pb-80">
-        <div className="container mxw-1650">
-          <h1 className="breadcrumb-title">{title}</h1>
-        </div>
-      </section>
-      <section className="contact-section pt-120 pb-120">
-        <div className="container mxw-1650">
+      <ContactBreadcrumb title={title} />
+      <section className="contact pb-150">
+        <div className="container">
           <p className="mb-40">{String(intro)}</p>
           {error === "disabled" && (
             <p className="mb-40">ارسال پیام در حال حاضر فعال نیست.</p>

@@ -11,5 +11,8 @@ describe("sanitizeLoginNextPath", () => {
     assert.equal(sanitizeLoginNextPath("https://evil.com/x", origin), "/panel");
     assert.equal(sanitizeLoginNextPath("/panel\t/foo", origin), "/panel");
     assert.equal(sanitizeLoginNextPath("/portrait-shop/cart", origin), "/portrait-shop/cart");
+    assert.equal(sanitizeLoginNextPath("/panel?x=1", origin), "/panel?x=1");
+    assert.equal(sanitizeLoginNextPath("/%2F%2Fevil.com", origin), "/panel");
+    assert.equal(sanitizeLoginNextPath("/panel%0d%0aX", origin), "/panel");
   });
 });

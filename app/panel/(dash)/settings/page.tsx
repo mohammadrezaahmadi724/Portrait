@@ -1,5 +1,10 @@
 import { guardPanelPage } from "../../../../lib/panel/page-access";
-import { readSiteSettingsForPanel, saveSiteSettingsAction } from "./actions";
+import {
+  listSiteSettingsRevisions,
+  readSiteSettingsForPanel,
+  restoreSiteSettingsRevisionAction,
+  saveSiteSettingsAction,
+} from "./actions";
 
 export default async function SiteSettingsPage({
   searchParams,
@@ -9,6 +14,7 @@ export default async function SiteSettingsPage({
   await guardPanelPage("site_settings");
   const { error, saved } = await searchParams;
   const data = await readSiteSettingsForPanel();
+  const revisions = await listSiteSettingsRevisions();
 
   return (
     <>
@@ -43,6 +49,24 @@ export default async function SiteSettingsPage({
           ذخیره
         </button>
       </form>
+      {revisions.length > 0 && (
+        <div className="panel-card" style={{ maxWidth: 520, marginTop: "1.5rem" }}>
+          <h3>بازگردانی revision</h3>
+          <ul className="panel-muted" style={{ paddingRight: "1rem" }}>
+            {revisions.map((r) => (
+              <li key={r.id} style={{ marginBottom: "0.5rem" }}>
+                <span>{r.createdAt?.toISOString?.() ?? String(r.createdAt)}</span>
+                <form action={restoreSiteSettingsRevisionAction} style={{ display: "inline", marginRight: "0.5rem" }}>
+                  <input type="hidden" name="revisionId" value={r.id} />
+                  <button className="panel-btn" type="submit">
+                    بازگردانی
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </>
   );
 }

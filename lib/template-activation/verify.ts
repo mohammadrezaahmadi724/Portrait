@@ -1,12 +1,10 @@
-import { createHash } from "crypto";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "../../db/client";
 import { templateActivationTokens } from "../../db/schema";
 import { isModuleEnabled } from "../modules/registry";
+import { hashActivationToken } from "./token-hash";
 
-export function hashActivationToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
+export { hashActivationToken };
 
 export async function verifyTemplateActivation(input: {
   domain: string;

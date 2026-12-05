@@ -110,7 +110,8 @@ export async function runPostOrderPaid(orderId: string) {
 
     if (cfg.renewSubscriptionId) {
       await db.transaction(async (tx) => {
-        const preview = await previewRenewSubscriptionInTx(tx, cfg.renewSubscriptionId!);
+        const now = new Date();
+        const preview = await previewRenewSubscriptionInTx(tx, cfg.renewSubscriptionId!, now);
         const inserted = await tx
           .insert(shopSubscriptionRenewals)
           .values({
@@ -122,7 +123,7 @@ export async function runPostOrderPaid(orderId: string) {
           .onConflictDoNothing()
           .returning({ id: shopSubscriptionRenewals.id });
         if (!inserted[0]) return;
-        await renewSubscriptionInTx(tx, cfg.renewSubscriptionId!);
+        await renewSubscriptionInTx(tx, cfg.renewSubscriptionId!, preview, now);
       });
     } else if (cfg.upgradeSubscriptionId && cfg.targetPlanId) {
       /* ارتقا فقط در finalize پرداخت اعمال می‌شود */

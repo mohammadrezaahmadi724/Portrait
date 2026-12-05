@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type { PortraitDb } from "../../db/client";
 import {
   shopOrderItems,
@@ -21,17 +21,25 @@ async function verifiedPaymentAmountForOrder(
   return verified?.amount ?? null;
 }
 
-/** بازه‌های قابل‌محاسبه تا endsAt اشتراک، شامل دورهٔ پیش‌پرداخت‌شده */
+function windowsOverlap(
+  aStart: Date,
+  aEnd: Date,
+  bStart: Date,
+  bEnd: Date
+): boolean {
+  return aStart.getTime() < bEnd.getTime() && bStart.getTime() < aEnd.getTime();
+}
+
+/** بازه‌های با periodEnd > now از renewalها و دورهٔ جاری اشتراک */
 export async function buildUpgradeProrationSegments(
   db: PortraitDb,
   sub: typeof shopSubscriptions.$inferSelect
 ): Promise<ProrationBillingSegment[]> {
-  const periodStart = sub.currentPeriodStart ?? sub.startedAt;
-  const periodEnd = sub.endsAt;
   const now = new Date();
 
   const renewals = await db
     .select({
+      orderItemId: shopSubscriptionRenewals.orderItemId,
       orderId: shopOrderItems.orderId,
       billingPeriodStart: shopSubscriptionRenewals.billingPeriodStart,
       billingPeriodEnd: shopSubscriptionRenewals.billingPeriodEnd,
@@ -39,42 +47,56 @@ export async function buildUpgradeProrationSegments(
     .from(shopSubscriptionRenewals)
     .innerJoin(shopOrderItems, eq(shopOrderItems.id, shopSubscriptionRenewals.orderItemId))
     .where(eq(shopSubscriptionRenewals.subscriptionId, sub.id))
-    .orderBy(desc(shopSubscriptionRenewals.createdAt));
+    .orderBy(asc(shopSubscriptionRenewals.billingPeriodStart));
 
-  const segmentForWindow = async (start: Date, end: Date): Promise<ProrationBillingSegment | null> => {
-    const renewal = renewals.find(
-      (r) =>
-        r.billingPeriodStart &&
-        r.billingPeriodEnd &&
-        r.billingPeriodStart.getTime() === start.getTime() &&
-        r.billingPeriodEnd.getTime() === end.getTime()
-    );
-    let orderId = renewal?.orderId ?? null;
-    if (!orderId && sub.sourceOrderItemId && start.getTime() === (sub.startedAt?.getTime() ?? 0)) {
-      const [item] = await db
-        .select({ orderId: shopOrderItems.orderId })
-        .from(shopOrderItems)
-        .where(eq(shopOrderItems.id, sub.sourceOrderItemId))
-        .limit(1);
-      orderId = item?.orderId ?? null;
-    }
-    if (!orderId) return null;
-    const paid = await verifiedPaymentAmountForOrder(db, orderId);
-    if (paid == null) return null;
-    return { periodStart: start, periodEnd: end, paidAmount: paid };
-  };
+  type Win = { periodStart: Date; periodEnd: Date; orderId: string | null };
+  const windows: Win[] = [];
 
-  const segments: ProrationBillingSegment[] = [];
-
-  if (periodStart > now) {
-    const priorEnd = periodStart;
-    const priorStart = sub.startedAt ?? periodStart;
-    const prior = await segmentForWindow(priorStart, priorEnd);
-    if (prior) segments.push(prior);
+  for (const r of renewals) {
+    if (!r.billingPeriodStart || !r.billingPeriodEnd) continue;
+    if (r.billingPeriodEnd <= now) continue;
+    windows.push({
+      periodStart: r.billingPeriodStart,
+      periodEnd: r.billingPeriodEnd,
+      orderId: r.orderId,
+    });
   }
 
-  const current = await segmentForWindow(periodStart, periodEnd);
-  if (current) segments.push(current);
+  const currentStart = sub.currentPeriodStart ?? sub.startedAt ?? now;
+  const currentEnd = sub.endsAt;
+  if (currentEnd > now) {
+    const covered = windows.some((w) =>
+      windowsOverlap(w.periodStart, w.periodEnd, currentStart, currentEnd)
+    );
+    if (!covered) {
+      let orderId: string | null = null;
+      if (sub.sourceOrderItemId) {
+        const [item] = await db
+          .select({ orderId: shopOrderItems.orderId })
+          .from(shopOrderItems)
+          .where(eq(shopOrderItems.id, sub.sourceOrderItemId))
+          .limit(1);
+        orderId = item?.orderId ?? null;
+      }
+      windows.push({ periodStart: currentStart, periodEnd: currentEnd, orderId });
+    }
+  }
+
+  windows.sort((a, b) => a.periodStart.getTime() - b.periodStart.getTime());
+
+  const segments: ProrationBillingSegment[] = [];
+  for (const w of windows) {
+    if (w.periodEnd <= now) continue;
+    const orderId = w.orderId;
+    if (!orderId) continue;
+    const paid = await verifiedPaymentAmountForOrder(db, orderId);
+    if (paid == null) continue;
+    segments.push({
+      periodStart: w.periodStart,
+      periodEnd: w.periodEnd,
+      paidAmount: paid,
+    });
+  }
 
   return segments;
 }
